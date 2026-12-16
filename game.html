@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Twinorb</title>
+        <meta name="claude:search" content="Twinorb is a one-finger arcade game played on a night sea. You drag two orbs joined by a rope, sweep the rope through drifting pearls for combos, and swing it fast to pop spiky urchins. Dark indigo look with coral and teal glows. Similar in spirit to snake, Flow Free and Osmos.">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&display=swap">
+        <style>
+            :root {
+                --ink: #0d1028;
+                --sand: #f6dba5;
+                --coral: #ff7a5c;
+                --teal: #8fe8d6;
+                --plum: #3a2a63;
+                box-sizing: border-box;
+                padding-top: env(safe-area-inset-top,0px);
+                padding-bottom: env(safe-area-inset-bottom,0px);
+                color-scheme: dark
+            }
+
+            html,body {
+                height: 100%;
+                margin: 0;
+                background: var(--ink);
+                color: var(--sand);
+                font-family: 'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+                overflow: hidden;
+                touch-action: none;
+                user-select: none;
+                -webkit-user-select: none
+            }
+
+            #stage {
+                position: relative;
+                width: 100%;
+                height: 100%
+            }
+
+            canvas {
+                display: block;
+                cursor: none
+            }
+
+            #hud {
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 0;
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                padding: 14px 18px;
+                pointer-events: none;
+                font-weight: 700
+            }
+
+            #score {
+                font-size: 34px;
+                line-height: 1
+            }
+
+            #combo {
+                font-size: 18px;
+                color: var(--teal);
+                min-height: 22px;
+                text-align: center;
+                flex: 1;
+                padding-top: 6px
+            }
+
+            #lives {
+                display: flex;
+                gap: 8px;
+                padding-top: 6px
+            }
+
+            #lives i {
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: var(--coral);
+                box-shadow: 0 0 12px var(--coral)
+            }
+
+            #lives i.off {
+                background: transparent;
+                box-shadow: none;
+                border: 2px solid #ff7a5c55
+            }
+
+            #legend {
+                list-style: none;
+                margin: 0 0 24px;
+                padding: 0;
+                display: none;
+                text-align: left;
+                max-width: 52ch
+            }
+
+            #card.home #legend {
+                display: block
+            }
+
+            #legend li {
+                display: flex;
+                gap: 14px;
+                align-items: center;
+                font-size: 15px;
+                line-height: 1.35;
+                margin: 12px 0;
+                color: #f6dba5cc
+            }
+
+            #legend svg {
+                flex: none;
+                width: 34px;
+                height: 34px
+            }
+
+            #mark {
+                display: none;
+                margin-bottom: 14px;
+                animation: sway 4s ease-in-out infinite;
+                transform-origin: center
+            }
+
+            #card.home #mark {
+                display: block
+            }
+
+            @keyframes sway {
+                50% {
+                    transform: rotate(8deg)
+                }
+            }
+
+            @media (prefers-reduced-motion:reduce) {
+                #mark {
+                    animation: none
+                }
+            }
+
+            #card.home {
+                overflow-y: auto;
+                justify-content: safe center;
+                touch-action: pan-y
+            }
+
+            #card.home #go {
+                background: transparent;
+                color: var(--sand);
+                border: 2px solid var(--sand);
+                border-radius: 4px;
+                min-width: 220px;
+                padding: 14px 40px
+            }
+
+            #card.home #go:hover {
+                background: #f6dba522
+            }
+
+            #homeBtn {
+                display: none;
+                margin-top: 14px;
+                background: transparent;
+                color: var(--sand);
+                border: 2px solid #f6dba566;
+                font-size: 16px;
+                padding: 10px 26px
+            }
+
+            #homeBtn:hover {
+                background: #f6dba522
+            }
+
+            #card.over #homeBtn {
+                display: block
+            }
+
+            #pauseBtn {
+                position: absolute;
+                top: 46px;
+                right: 14px;
+                width: 40px;
+                height: 40px;
+                padding: 0;
+                border-radius: 50%;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                background: #0d102899;
+                color: var(--sand);
+                border: 2px solid #f6dba566
+            }
+
+            #pauseBtn:hover {
+                background: #f6dba533
+            }
+
+            #pauseBtn svg {
+                width: 16px;
+                height: 16px
+            }
+
+            #pauseCard,#menu {
+                position: absolute;
+                inset: 0;
+                display: none;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
+                background: rgba(13,16,40,.78);
+                backdrop-filter: blur(3px)
+            }
+
+            #pauseCard.show,#menu.show {
+                display: flex
+            }
+
+            #pauseCard h2,#menu h2 {
+                margin: 0 0 8px;
+                font-size: clamp(44px,10vw,72px);
+                font-weight: 800;
+                letter-spacing: -.03em
+            }
+
+            #quit,#mResume,#mQuit {
+                background: transparent;
+                color: var(--sand);
+                border: 2px solid #f6dba566;
+                font-size: 16px;
+                padding: 10px 26px
+            }
+
+            #quit:hover,#mResume:hover,#mQuit:hover {
+                background: #f6dba522
+            }
+
+            #menu button {
+                min-width: 230px
+            }
+
+            #mResume:disabled {
+                opacity: .35;
+                cursor: default
+            }
+
+            #mResume:disabled:hover {
+                background: transparent
+            }
+
+            #pnote {
+                font-size: 14px;
+                opacity: .65
+            }
+
+            #banner {
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 58px;
+                text-align: center;
+                font-weight: 700;
+                font-size: 16px;
+                color: #ffd86b;
+                pointer-events: none;
+                text-shadow: 0 0 10px #0d1028
+            }
+
+            #card {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                padding: 24px;
+                background: rgba(13,16,40,.72);
+                backdrop-filter: blur(3px)
+            }
+
+            #card.hide {
+                display: none
+            }
+
+            h1 {
+                font-size: clamp(56px,14vw,120px);
+                margin: 0;
+                font-weight: 800;
+                letter-spacing: -.04em;
+                line-height: .9
+            }
+
+            #card p {
+                max-width: 34ch;
+                font-size: 18px;
+                line-height: 1.45;
+                margin: 18px 0 26px;
+                color: #f6dba5cc
+            }
+
+            button {
+                font: inherit;
+                font-weight: 700;
+                font-size: 20px;
+                color: var(--ink);
+                background: var(--sand);
+                border: 0;
+                border-radius: 999px;
+                padding: 14px 34px;
+                cursor: pointer;
+                touch-action: manipulation
+            }
+
+            button:hover {
+                background: var(--teal)
+            }
+
+            button:focus-visible {
+                outline: 3px solid var(--coral);
+                outline-offset: 3px
+            }
+
+            #best {
+                margin-top: 16px;
+                font-size: 15px;
+                opacity: .7;
+                min-height: 20px
+            }
+        
+            /* Apply Bricolage Grotesque consistently to all interface text. */
+            *, *::before, *::after {
+                font-family: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            }
+
+</style>
+    </head>
+    <body>
+        <div id="stage">
+            <canvas id="c"></canvas>
+            <div id="hud">
+                <div id="score">0</div>
+                <div id="combo"></div>
+                <div id="lives"></div>
+            </div>
+            <div id="banner"></div>
+            <button id="pauseBtn" aria-label="Pause">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor"/>
+                    <rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor"/>
+                </svg>
+            </button>
+            <div id="pauseCard">
+                <h2>Paused</h2>
+                <button id="resume">Resume</button>
+                <button id="quit">Menu</button>
+                <div id="pnote">Press P or Esc to resume</div>
+            </div>
+            <div id="menu">
+                <h2>Menu</h2>
+                <button id="mNew">New Game</button>
+                <button id="mResume">Resume</button>
+                <button id="mQuit">Quit</button>
+            </div>
+            <div id="card" class="home">
+                <svg id="mark" viewBox="0 0 120 40" width="120" height="40" aria-hidden="true">
+                    <line x1="16" y1="20" x2="104" y2="20" stroke="#f6dba5" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+                    <circle cx="16" cy="20" r="10" fill="#f6dba5"/>
+                    <circle cx="104" cy="20" r="8" fill="#8fe8d6"/>
+                </svg>
+                <h1 id="title">Twinorb</h1>
+                <p id="blurb">Drag the gold orb with your mouse, finger or arrow keys. The teal one follows on a rope.</p>
+                <ul id="legend">
+                    <li>
+                        <svg viewBox="0 0 34 34" aria-hidden="true">
+                            <circle cx="17" cy="17" r="12" fill="none" stroke="#8fe8d6" stroke-width="2"/>
+                            <circle cx="17" cy="17" r="6" fill="#e8fff9"/>
+                        </svg>
+                        <span>Sweep the rope through pearls to chain combos.</span>
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 34 34" aria-hidden="true">
+                            <path d="M17 3v6M17 25v6M3 17h6M25 17h6M7 7l4 4M23 23l4 4M27 7l-4 4M11 23l-4 4" stroke="#ff7a5c" stroke-width="3" stroke-linecap="round"/>
+                            <circle cx="17" cy="17" r="9" fill="#3a2a63"/>
+                            <circle cx="17" cy="17" r="3.5" fill="#ff7a5c"/>
+                        </svg>
+                        <span>Urchins cost a heart if they touch the rope or either orb.</span>
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 34 34" aria-hidden="true">
+                            <circle cx="17" cy="17" r="7" fill="#fff3c4"/>
+                            <path d="M17 3a14 14 0 0 1 14 14M17 31A14 14 0 0 1 3 17" fill="none" stroke="#ffd86b" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                        <span>Catch the gold orb for a 5 second shield that pops urchins.</span>
+                    </li>
+                </ul>
+                <button id="go">Continue</button>
+                <div id="best"></div>
+                <button id="homeBtn">Home</button>
+            </div>
+        </div>
+        <script>
+            (function() {
+                const stage = document.getElementById('stage')
+                  , cv = document.getElementById('c')
+                  , ctx = cv.getContext('2d');
+                const $ = id => document.getElementById(id);
+                let W = 0
+                  , H = 0
+                  , DPR = 1;
+                function resize() {
+                    const r = stage.getBoundingClientRect();
+                    DPR = Math.min(window.devicePixelRatio || 1, 2);
+                    W = r.width;
+                    H = r.height;
+                    cv.width = W * DPR;
+                    cv.height = H * DPR;
+                    cv.style.width = W + 'px';
+                    cv.style.height = H + 'px';
+                    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+                }
+                window.addEventListener('resize', resize);
+                resize();
+
+                let best = 0;
+                try {
+                    best = +localStorage.getItem('tether-best') || 0
+                } catch (e) {}
+                const L = 150;
+                let ac = null;
+                function audio() {
+                    if (!ac) {
+                        try {
+                            ac = new (window.AudioContext || window.webkitAudioContext)()
+                        } catch (e) {}
+                    }
+                    if (ac && ac.state === 'suspended') {
+                        try {
+                            ac.resume()
+                        } catch (e) {}
+                    }
+                    return ac
+                }
+                function tone(f1, f2, dur, type, vol) {
+                    try {
+                        const a = audio();
+                        if (!a)
+                            return;
+                        const o = a.createOscillator()
+                          , g = a.createGain()
+                          , n = a.currentTime;
+                        o.type = type;
+                        o.frequency.setValueAtTime(f1, n);
+                        o.frequency.exponentialRampToValueAtTime(f2, n + dur);
+                        g.gain.setValueAtTime(vol, n);
+                        g.gain.exponentialRampToValueAtTime(.001, n + dur);
+                        o.connect(g);
+                        g.connect(a.destination);
+                        o.start(n);
+                        o.stop(n + dur + .02)
+                    } catch (e) {}
+                }
+                let mode = 'title'
+                  , score = 0
+                  , lives = 3
+                  , combo = 1
+                  , lastCollect = -9
+                  , t = 0
+                  , inv = 0
+                  , shake = 0
+                  , spawnU = 2;
+                let target = {
+                    x: W / 2,
+                    y: H / 2
+                }
+                  , head = {
+                    x: W / 2,
+                    y: H / 2
+                }
+                  , tail = {
+                    x: W / 2,
+                    y: H / 2 + L
+                }
+                  , tv = {
+                    x: 0,
+                    y: 0
+                }
+                  , hs = 0
+                  , ts = 0;
+                let pearls = []
+                  , urchins = []
+                  , parts = []
+                  , bubbles = []
+                  , rings = [];
+                let ropeBlink = 0;
+                let shield = 0
+                  , orb = null
+                  , orbIdx = 0
+                  , warning = false
+                  , warn = 0;
+                let paused = false
+                  , headStart = 0
+                  , menuOpen = false;
+                for (let i = 0; i < 40; i++)
+                    bubbles.push({
+                        x: Math.random(),
+                        y: Math.random(),
+                        r: Math.random() * 2 + .5,
+                        s: Math.random() * .02 + .005
+                    });
+
+                function segDist(px, py, ax, ay, bx, by) {
+                    const dx = bx - ax
+                      , dy = by - ay
+                      , l = dx * dx + dy * dy;
+                    let u = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
+                    u = Math.max(0, Math.min(1, u));
+                    return Math.hypot(px - (ax + u * dx), py - (ay + u * dy))
+                }
+                function burst(x, y, col, n) {
+                    for (let i = 0; i < n; i++) {
+                        const a = Math.random() * 6.283
+                          , s = 60 + Math.random() * 180;
+                        parts.push({
+                            x,
+                            y,
+                            vx: Math.cos(a) * s,
+                            vy: Math.sin(a) * s,
+                            life: .6 + Math.random() * .4,
+                            col
+                        })
+                    }
+                }
+                function addPearl(x, y) {
+                    pearls.push({
+                        x: x ?? 60 + Math.random() * (W - 120),
+                        y: y ?? 80 + Math.random() * (H - 140),
+                        vx: (Math.random() - .5) * 24,
+                        vy: (Math.random() - .5) * 24,
+                        age: 0,
+                        ph: Math.random() * 6
+                    })
+                }
+                function addUrchin() {
+                    const side = Math.floor(Math.random() * 4)
+                      , m = 40;
+                    let x, y;
+                    if (side === 0) {
+                        x = -m;
+                        y = Math.random() * H
+                    } else if (side === 1) {
+                        x = W + m;
+                        y = Math.random() * H
+                    } else if (side === 2) {
+                        x = Math.random() * W;
+                        y = -m
+                    } else {
+                        x = Math.random() * W;
+                        y = H + m
+                    }
+                    const a = Math.atan2(H / 2 - y + (Math.random() - .5) * H * .6, W / 2 - x + (Math.random() - .5) * W * .6)
+                      , sp = 45 + Math.min(t * 1.2, 90) + Math.random() * 30;
+                    urchins.push({
+                        x,
+                        y,
+                        vx: Math.cos(a) * sp,
+                        vy: Math.sin(a) * sp,
+                        r: 14 + Math.random() * 9,
+                        rot: Math.random() * 6,
+                        spin: (Math.random() - .5) * 2
+                    })
+                }
+
+                const THRESH = [1700, 2600, 3900, 5100];
+                function thresh(i) {
+                    return i < 4 ? THRESH[i] : 5100 + (i - 3) * 1300
+                }
+                function warnDur(i) {
+                    return i < 2 ? 0 : 4 + (i - 2)
+                }
+                function spawnOrb() {
+                    orb = {
+                        x: 80 + Math.random() * (W - 160),
+                        y: 100 + Math.random() * (H - 200),
+                        vx: (Math.random() - .5) * 50,
+                        vy: (Math.random() - .5) * 50,
+                        age: 0
+                    };
+                    orbIdx++;
+                    tone(900, 1400, .08, 'sine', .08)
+                }
+                function setLives() {
+                    $('lives').innerHTML = [0, 1, 2].map(i => '<i class="' + (i < lives ? '' : 'off') + '"></i>').join('')
+                }
+                function coin(c) {
+                    const b = 1 + Math.min(c - 1, 8) * .04;
+                    tone(440 * b, 440 * b, .08, 'triangle', .12);
+                    setTimeout( () => tone(587 * b, 587 * b, .22, 'triangle', .12), 70)
+                }
+                function start() {
+                    audio();
+                    paused = false;
+                    headStart = 0;
+                    $('pauseCard').classList.remove('show');
+                    $('pauseBtn').style.display = 'flex';
+                    mode = 'play';
+                    score = 0;
+                    lives = 3;
+                    combo = 1;
+                    lastCollect = -9;
+                    t = 0;
+                    inv = 0;
+                    shake = 0;
+                    spawnU = 2;
+                    pearls = [];
+                    urchins = [];
+                    parts = [];
+                    rings = [];
+                    ropeBlink = 0;
+                    shield = 0;
+                    orb = null;
+                    orbIdx = 0;
+                    warning = false;
+                    warn = 0;
+                    $('banner').textContent = '';
+                    head = {
+                        x: W / 2,
+                        y: H / 2
+                    };
+                    target = {
+                        x: W / 2,
+                        y: H / 2
+                    };
+                    tail = {
+                        x: W / 2,
+                        y: H / 2 + L
+                    };
+                    tv = {
+                        x: 0,
+                        y: 0
+                    };
+                    for (let i = 0; i < 5; i++)
+                        addPearl();
+                    setLives();
+                    $('score').textContent = '0';
+                    $('combo').textContent = '';
+                    $('card').classList.add('hide')
+                }
+                function end() {
+                    $('pauseBtn').style.display = 'none';
+                    ropeBlink = 0;
+                    shield = 0;
+                    warning = false;
+                    orb = null;
+                    $('banner').textContent = '';
+                    mode = 'over';
+                    if (score > best) {
+                        best = score;
+                        try {
+                            localStorage.setItem('tether-best', best)
+                        } catch (e) {}
+                    }
+                    $('title').textContent = 'Cut loose';
+                    $('title').style.fontSize = 'clamp(44px,11vw,90px)';
+                    $('blurb').textContent = 'You gathered ' + score + ' points.';
+                    $('go').textContent = 'Play again';
+                    $('best').textContent = 'Best: ' + best;
+                    $('card').classList.remove('hide', 'home');
+                    $('card').classList.add('over')
+                }
+
+                const HOME = 'Drag the gold orb with your mouse, finger or arrow keys. The teal one follows on a rope.';
+                function showHome() {
+                    const keep = mode === 'play' && paused;
+                    if (!keep)
+                        mode = 'title';
+                    const c = $('card');
+                    c.classList.remove('over', 'hide');
+                    c.classList.add('home');
+                    $('title').textContent = 'Twinorb';
+                    $('title').style.fontSize = '';
+                    $('blurb').textContent = HOME;
+                    $('go').textContent = 'Continue';
+                    $('best').textContent = best ? 'Best: ' + best : '';
+                    if (!keep) {
+                        pearls = [];
+                        urchins = [];
+                        orb = null;
+                        rings = [];
+                        parts = [];
+                        paused = false;
+                        shake = 0;
+                        lastCollect = -9;
+                        combo = 1
+                    }
+                    $('banner').textContent = '';
+                    $('pauseCard').classList.remove('show');
+                    $('pauseBtn').style.display = 'none'
+                }
+                $('homeBtn').addEventListener('click', e => {
+                    e.stopPropagation();
+                    showHome()
+                }
+                );
+                function setPause(p) {
+                    if (mode !== 'play' || paused === p || menuOpen || !$('card').classList.contains('hide'))
+                        return;
+                    paused = p;
+                    $('pauseCard').classList.toggle('show', p);
+                    if (!p) {
+                        head.x = W / 2;
+                        head.y = H / 2;
+                        tail.x = W / 2;
+                        tail.y = H / 2 + L;
+                        tv.x = 0;
+                        tv.y = 0;
+                        target.x = W / 2;
+                        target.y = H / 2;
+                        headStart = 2;
+                        for (const k in keys)
+                            keys[k] = 0
+                    }
+                    if (ac) {
+                        try {
+                            p ? ac.suspend() : ac.resume()
+                        } catch (e) {}
+                    }
+                }
+                function openMenu() {
+                    menuOpen = true;
+                    $('pauseCard').classList.remove('show');
+                    $('card').classList.add('hide');
+                    $('mResume').hidden = !(mode === 'play' && paused);
+                    $('menu').classList.add('show')
+                }
+                function closeMenu() {
+                    menuOpen = false;
+                    $('menu').classList.remove('show')
+                }
+                $('mResume').addEventListener('click', e => {
+                    e.stopPropagation();
+                    if (!(mode === 'play' && paused))
+                        return;
+                    closeMenu();
+                    setPause(false)
+                }
+                );
+                $('mNew').addEventListener('click', e => {
+                    e.stopPropagation();
+                    closeMenu();
+                    start()
+                }
+                );
+                $('mQuit').addEventListener('click', e => {
+                    e.stopPropagation();
+                    closeMenu();
+                    showHome()
+                }
+                );
+                $('pauseBtn').addEventListener('pointerdown', e => e.stopPropagation());
+                $('pauseBtn').addEventListener('click', e => {
+                    e.stopPropagation();
+                    setPause(true)
+                }
+                );
+                $('resume').addEventListener('click', e => {
+                    e.stopPropagation();
+                    setPause(false)
+                }
+                );
+                $('quit').addEventListener('click', e => {
+                    e.stopPropagation();
+                    openMenu()
+                }
+                );
+                window.addEventListener('keydown', e => {
+                    if (e.repeat) return;
+
+                    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape')
+                        setPause(!paused)
+                }
+                );
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden)
+                        setPause(true)
+                }
+                );
+                $('go').addEventListener('click', e => {
+                    e.stopPropagation();
+                    if ($('card').classList.contains('home'))
+                        openMenu();
+                    else
+                        start()
+                }
+                );
+                stage.addEventListener('pointermove', e => {
+                    const r = stage.getBoundingClientRect();
+                    target.x = e.clientX - r.left;
+                    target.y = e.clientY - r.top
+                }
+                );
+                stage.addEventListener('pointerdown', e => {
+                    const r = stage.getBoundingClientRect();
+                    target.x = e.clientX - r.left;
+                    target.y = e.clientY - r.top
+                }
+                );
+                const keys = {};
+                window.addEventListener('keydown', e => {
+                    keys[e.key] = 1;
+                    if (!menuOpen && !$('card').classList.contains('hide') && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        if ($('card').classList.contains('home'))
+                            openMenu();
+                        else
+                            start()
+                    }
+                }
+                );
+                window.addEventListener('keyup', e => {
+                    keys[e.key] = 0
+                }
+                );
+                $('best').textContent = best ? 'Best: ' + best : '';
+
+                function update(dt) {
+                    const frozen = headStart > 0;
+                    if (frozen)
+                        headStart -= dt;
+                    else {
+                        t += dt;
+                        ropeBlink = Math.max(0, ropeBlink - dt);
+                        inv = Math.max(0, inv - dt);
+                        shake = Math.max(0, shake - dt * 30)
+                    }
+                    const kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0)
+                      , ky = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
+                    if (kx || ky) {
+                        target.x = Math.max(0, Math.min(W, target.x + kx * 620 * dt));
+                        target.y = Math.max(0, Math.min(H, target.y + ky * 620 * dt))
+                    }
+                    const ph = {
+                        x: head.x,
+                        y: head.y
+                    }
+                      , pt = {
+                        x: tail.x,
+                        y: tail.y
+                    };
+                    const f = 1 - Math.exp(-dt * 14);
+                    head.x += (target.x - head.x) * f;
+                    head.y += (target.y - head.y) * f;
+                    let dx = head.x - tail.x
+                      , dy = head.y - tail.y
+                      , d = Math.hypot(dx, dy) || 1;
+                    if (d > L) {
+                        const a = (d - L) * 45;
+                        tv.x += dx / d * a * dt;
+                        tv.y += dy / d * a * dt
+                    }
+                    const damp = Math.max(0, 1 - 3.2 * dt);
+                    tv.x *= damp;
+                    tv.y *= damp;
+                    const sp = Math.hypot(tv.x, tv.y);
+                    if (sp > 1500) {
+                        tv.x *= 1500 / sp;
+                        tv.y *= 1500 / sp
+                    }
+                    tail.x += tv.x * dt;
+                    tail.y += tv.y * dt;
+                    hs = Math.hypot(head.x - ph.x, head.y - ph.y) / dt;
+                    ts = Math.hypot(tail.x - pt.x, tail.y - pt.y) / dt;
+                    const fast = Math.max(hs, ts) > 520;
+                    if (frozen) {
+                        $('banner').textContent = 'Get ready. Moving in ' + Math.max(1, Math.ceil(headStart)) + 's';
+                        return
+                    }
+
+                    // pearls
+                    for (let i = pearls.length - 1; i >= 0; i--) {
+                        const p = pearls[i];
+                        p.age += dt;
+                        p.x += p.vx * dt;
+                        p.y += p.vy * dt;
+                        if (p.x < 20 || p.x > W - 20)
+                            p.vx *= -1;
+                        if (p.y < 50 || p.y > H - 20)
+                            p.vy *= -1;
+                        const hit = segDist(p.x, p.y, head.x, head.y, tail.x, tail.y) < 16;
+                        if (hit) {
+                            combo = (t - lastCollect < 1.3) ? Math.min(combo + 1, 12) : 1;
+                            lastCollect = t;
+                            score += 10 * combo;
+                            coin(combo);
+                            burst(p.x, p.y, '#8fe8d6', 10);
+                            pearls.splice(i, 1);
+                            $('score').textContent = score;
+                            $('combo').textContent = combo > 1 ? 'x' + combo + ' chain' : ''
+                        } else if (p.age > 14)
+                            pearls.splice(i, 1)
+                    }
+                    if (t - lastCollect > 1.3 && combo > 1) {
+                        combo = 1;
+                        $('combo').textContent = ''
+                    }
+                    while (pearls.length < 5 + Math.min(3, Math.floor(t / 30)))
+                        addPearl();
+
+                    shield = Math.max(0, shield - dt);
+                    if (warning) {
+                        warn -= dt;
+                        if (warn <= 0) {
+                            warning = false;
+                            spawnOrb()
+                        }
+                    } else if (!orb && score >= thresh(orbIdx)) {
+                        const w = warnDur(orbIdx);
+                        if (w > 0) {
+                            warning = true;
+                            warn = w
+                        } else
+                            spawnOrb()
+                    }
+                    if (orb) {
+                        orb.age += dt;
+                        orb.x += orb.vx * dt;
+                        orb.y += orb.vy * dt;
+                        if (orb.x < 30 || orb.x > W - 30)
+                            orb.vx *= -1;
+                        if (orb.y < 70 || orb.y > H - 30)
+                            orb.vy *= -1;
+                        if (segDist(orb.x, orb.y, head.x, head.y, tail.x, tail.y) < 24) {
+                            shield = 5;
+                            burst(orb.x, orb.y, '#ffd86b', 26);
+                            rings.push({
+                                x: orb.x,
+                                y: orb.y,
+                                r: 14,
+                                life: .6,
+                                max: .6,
+                                col: '#ffd86b',
+                                w: 5
+                            });
+                            tone(500, 900, .12, 'triangle', .14);
+                            setTimeout( () => tone(750, 1300, .16, 'triangle', .12), 90);
+                            orb = null
+                        } else if (orb.age > 14)
+                            orb = null
+                    }
+                    const sm = warning ? 1.9 : 1;
+                    $('banner').textContent = warning ? 'Urchins surge. Gold orb arrives in ' + Math.ceil(warn) + 's' : (shield > 0 ? 'Shield ' + shield.toFixed(1) + 's' : (orb ? 'Gold orb is out. Catch it with the rope' : ''));
+                    // urchins
+                    spawnU -= dt;
+                    if (spawnU <= 0) {
+                        addUrchin();
+                        spawnU = score >= 3900 ? Math.max(.35, Math.max(.8, 2.6 - t * .025) / (1 + (score - 3900) / 2500)) : Math.max(.8, 2.6 - t * .025)
+                    }
+                    for (let i = urchins.length - 1; i >= 0; i--) {
+                        const u = urchins[i];
+                        u.x += u.vx * dt * sm;
+                        u.y += u.vy * dt * sm;
+                        u.rot += u.spin * dt * sm;
+                        if (u.x < -80 || u.x > W + 80 || u.y < -80 || u.y > H + 80) {
+                            urchins.splice(i, 1);
+                            continue
+                        }
+                        const on = segDist(u.x, u.y, head.x, head.y, tail.x, tail.y) < u.r + 3;
+                        u.flash = Math.max(0, (u.flash || 0) - dt);
+                        if (on && !u.on && shield <= 0) {
+                            u.flash = .3;
+                            ropeBlink = .6;
+                            tone(560, 240, .1, 'triangle', .13);
+                            rings.push({
+                                x: u.x,
+                                y: u.y,
+                                r: u.r,
+                                life: .35,
+                                max: .35,
+                                col: '#f6dba5',
+                                w: 3
+                            });
+                            burst(u.x, u.y, '#f6dba5', 6)
+                        }
+                        u.on = on;
+                        if (shield > 0 && on) {
+                            shake = Math.max(shake, 6);
+                            ropeBlink = .6;
+                            tone(320, 50, .2, 'sawtooth', .14);
+                            tone(900, 1500, .09, 'square', .05);
+                            rings.push({
+                                x: u.x,
+                                y: u.y,
+                                r: u.r,
+                                life: .5,
+                                max: .5,
+                                col: '#ff7a5c',
+                                w: 5
+                            }, {
+                                x: u.x,
+                                y: u.y,
+                                r: u.r,
+                                life: .35,
+                                max: .35,
+                                col: '#f6dba5',
+                                w: 2
+                            });
+                            burst(u.x, u.y, '#ff7a5c', 18);
+                            addPearl(u.x, u.y);
+                            addPearl(u.x + 10, u.y - 10);
+                            score += 25;
+                            $('score').textContent = score;
+                            urchins.splice(i, 1);
+                            continue
+                        }
+                        const hitO = Math.hypot(head.x - u.x, head.y - u.y) < u.r + 11 || Math.hypot(tail.x - u.x, tail.y - u.y) < u.r + 9 || on;
+                        if (shield > 0 && hitO) {
+                            burst(u.x, u.y, '#ffd86b', 14);
+                            rings.push({
+                                x: u.x,
+                                y: u.y,
+                                r: u.r,
+                                life: .4,
+                                max: .4,
+                                col: '#ffd86b',
+                                w: 4
+                            });
+                            score += 25;
+                            $('score').textContent = score;
+                            tone(700, 200, .1, 'square', .07);
+                            urchins.splice(i, 1);
+                            continue
+                        }
+                        if (inv <= 0 && hitO) {
+                            lives--;
+                            inv = 1.6;
+                            shake = 10;
+                            combo = 1;
+                            $('combo').textContent = '';
+                            burst(head.x, head.y, '#f6dba5', 24);
+                            urchins.splice(i, 1);
+                            setLives();
+                            if (lives <= 0) {
+                                end();
+                                return
+                            }
+                        }
+                    }
+                }
+                function draw(now) {
+                    ctx.clearRect(0, 0, W, H);
+                    const g = ctx.createLinearGradient(0, 0, 0, H);
+                    g.addColorStop(0, '#141838');
+                    g.addColorStop(1, '#2a1f4a');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(0, 0, W, H);
+                    ctx.fillStyle = '#8fe8d622';
+                    for (const b of bubbles) {
+                        b.y -= b.s * .016;
+                        if (b.y < -.02)
+                            b.y = 1.02;
+                        ctx.beginPath();
+                        ctx.arc(b.x * W, b.y * H, b.r, 0, 6.283);
+                        ctx.fill()
+                    }
+                    ctx.save();
+                    if (shake > 0)
+                        ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+                    const sec = now / 1000;
+                    for (const p of pearls) {
+                        const a = Math.min(1, (14 - p.age) / 3)
+                          , pu = 1 + Math.sin(sec * 3 + p.ph) * .15;
+                        ctx.globalAlpha = a;
+                        ctx.shadowColor = '#8fe8d6';
+                        ctx.shadowBlur = 14;
+                        ctx.fillStyle = '#e8fff9';
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 6 * pu, 0, 6.283);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                        ctx.strokeStyle = '#8fe8d6';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 11 * pu, 0, 6.283);
+                        ctx.stroke();
+                        ctx.globalAlpha = 1
+                    }
+                    if (orb) {
+                        const a = Math.min(1, (14 - orb.age) / 2.5)
+                          , pu = 1 + Math.sin(sec * 5) * .12;
+                        ctx.save();
+                        ctx.translate(orb.x, orb.y);
+                        ctx.globalAlpha = a;
+                        ctx.shadowColor = '#ffd86b';
+                        ctx.shadowBlur = 24;
+                        ctx.fillStyle = '#fff3c4';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 11 * pu, 0, 6.283);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                        ctx.rotate(sec * 2);
+                        ctx.strokeStyle = '#ffd86b';
+                        ctx.lineWidth = 2.5;
+                        for (let i = 0; i < 4; i++) {
+                            ctx.rotate(1.5708);
+                            ctx.beginPath();
+                            ctx.arc(0, 0, 19 * pu, -.5, .5);
+                            ctx.stroke()
+                        }
+                        ctx.restore()
+                    }
+                    for (const u of urchins) {
+                        ctx.save();
+                        ctx.translate(u.x, u.y);
+                        ctx.rotate(u.rot);
+                        ctx.scale(1 + (u.flash || 0) * .7, 1 + (u.flash || 0) * .7);
+                        ctx.strokeStyle = '#ff7a5c';
+                        ctx.lineWidth = 3;
+                        ctx.lineCap = 'round';
+                        for (let i = 0; i < 12; i++) {
+                            const a = i / 12 * 6.283;
+                            ctx.beginPath();
+                            ctx.moveTo(Math.cos(a) * u.r * .8, Math.sin(a) * u.r * .8);
+                            ctx.lineTo(Math.cos(a) * (u.r + 9), Math.sin(a) * (u.r + 9));
+                            ctx.stroke()
+                        }
+                        ctx.fillStyle = u.flash > 0 ? '#f6dba5' : '#3a2a63';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, u.r, 0, 6.283);
+                        ctx.fill();
+                        ctx.fillStyle = '#ff7a5c';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, u.r * .35, 0, 6.283);
+                        ctx.fill();
+                        ctx.restore()
+                    }
+                    if (mode === 'play' || mode === 'over') {
+                        const blink = inv > 0 && Math.floor(now / 90) % 2 === 0
+                          , fast = Math.max(hs, ts) > 520;
+                        ctx.globalAlpha = blink ? .35 : 1;
+                        const lg = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+                        lg.addColorStop(0, '#f6dba5');
+                        lg.addColorStop(1, '#8fe8d6');
+                        const red = ropeBlink > 0 && ((.6 - ropeBlink) % .3) < .15;
+                        const sh = shield > 0 && !red;
+                        ctx.strokeStyle = red ? '#ff2d2d' : (sh ? '#ffd86b' : lg);
+                        ctx.lineWidth = red ? 7 : (sh ? 6 : (fast ? 6 : 3.5));
+                        ctx.lineCap = 'round';
+                        ctx.shadowColor = red ? '#ff2d2d' : (sh ? '#ffd86b' : (fast ? '#ff7a5c' : '#8fe8d6'));
+                        ctx.shadowBlur = red ? 30 : (sh ? 28 : (fast ? 22 : 10));
+                        if (shield > 0) {
+                            const a = Math.atan2(tail.y - head.y, tail.x - head.x)
+                              , r = 6
+                              , P = Math.PI;
+                            ctx.lineWidth = 2.5;
+                            ctx.beginPath();
+                            ctx.arc(head.x, head.y, r, a + P / 2, a + 3 * P / 2);
+                            ctx.arc(tail.x, tail.y, r, a - P / 2, a + P / 2);
+                            ctx.closePath();
+                            ctx.stroke()
+                        } else {
+                            ctx.beginPath();
+                            ctx.moveTo(head.x, head.y);
+                            ctx.lineTo(tail.x, tail.y);
+                            ctx.stroke()
+                        }
+                        ctx.shadowColor = '#8fe8d6';
+                        ctx.shadowBlur = 18;
+                        ctx.fillStyle = '#8fe8d6';
+                        ctx.beginPath();
+                        ctx.arc(tail.x, tail.y, 9, 0, 6.283);
+                        ctx.fill();
+                        ctx.shadowColor = '#ff7a5c';
+                        ctx.fillStyle = '#f6dba5';
+                        ctx.beginPath();
+                        ctx.arc(head.x, head.y, 12, 0, 6.283);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                        if (shield > 0) {
+                            ctx.strokeStyle = '#ffd86b';
+                            ctx.lineWidth = 2;
+                            ctx.globalAlpha = shield < 1.5 && Math.floor(now / 120) % 2 ? .3 : .9;
+                            [head, tail].forEach(o => {
+                                ctx.beginPath();
+                                ctx.arc(o.x, o.y, 20 + Math.sin(sec * 8) * 2, 0, 6.283);
+                                ctx.stroke()
+                            }
+                            )
+                        }
+                        ctx.globalAlpha = 1
+                    }
+                    for (let i = rings.length - 1; i >= 0; i--) {
+                        const g = rings[i];
+                        g.life -= .016;
+                        if (g.life <= 0) {
+                            rings.splice(i, 1);
+                            continue
+                        }
+                        const k = 1 - g.life / g.max;
+                        ctx.globalAlpha = g.life / g.max;
+                        ctx.strokeStyle = g.col;
+                        ctx.lineWidth = g.w * (1 - k * .6);
+                        ctx.beginPath();
+                        ctx.arc(g.x, g.y, g.r + k * 55, 0, 6.283);
+                        ctx.stroke()
+                    }
+                    for (let i = parts.length - 1; i >= 0; i--) {
+                        const p = parts[i];
+                        p.life -= .016;
+                        if (p.life <= 0) {
+                            parts.splice(i, 1);
+                            continue
+                        }
+                        p.x += p.vx * .016;
+                        p.y += p.vy * .016;
+                        p.vx *= .96;
+                        p.vy *= .96;
+                        ctx.globalAlpha = Math.max(0, p.life);
+                        ctx.fillStyle = p.col;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 2.5, 0, 6.283);
+                        ctx.fill()
+                    }
+                    ctx.globalAlpha = 1;
+                    ctx.restore();
+                    if (mode === 'title') {
+                        // idle demo: drifting pearls only
+                        if (pearls.length < 6)
+                            addPearl();
+                        for (const p of pearls) {
+                            p.x += p.vx * .016;
+                            p.y += p.vy * .016;
+                            if (p.x < 20 || p.x > W - 20)
+                                p.vx *= -1;
+                            if (p.y < 20 || p.y > H - 20)
+                                p.vy *= -1;
+                            p.age = Math.min(p.age, 5)
+                        }
+                    }
+                }
+                let last = performance.now();
+                function loop(now) {
+                    const dt = Math.min(.05, (now - last) / 1000);
+                    last = now;
+                    if (mode === 'play' && !paused)
+                        update(dt);
+                    draw(now);
+                    requestAnimationFrame(loop)
+                }
+                setLives();
+                requestAnimationFrame(loop);
+            }
+            )();
+        </script>
+    </body>
+</html>
