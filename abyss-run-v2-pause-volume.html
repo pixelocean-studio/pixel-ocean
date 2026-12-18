@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Abyss Run</title>
+        <meta name="claude:search" content="Abyss Run is a pseudo-3D underwater exploration game in dark pixel art. Pilot the research submarine INSPIRUS-07 with the keyboard, collect crystals and metal, use sonar and a searchlight, dock at base to upgrade and explore the Twilight Shelf and Crystal Caverns. Similar to Subnautica-style survival exploration.">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <style>
+            :root {
+                box-sizing: border-box;
+                padding-top: env(safe-area-inset-top,0px);
+                padding-bottom: env(safe-area-inset-bottom,0px);
+                --ink: #bfe9ff;
+                --dim: #5f93ad;
+                --warn: #ff6a4a;
+                --amber: #ffb84a
+            }
+
+            html,body {
+                height: 100%;
+                margin: 0;
+                background: #01060b;
+                color: var(--ink);
+                font: 13px/1.35 "Courier New",ui-monospace,monospace
+            }
+
+            body {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden
+            }
+
+            #wrap {
+                position: relative;
+                width: min(100vw,calc((100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))*16/9));
+                aspect-ratio: 16/9;
+                font-size: clamp(9px,1.45vw,15px)
+            }
+
+            canvas {
+                width: 100%;
+                height: 100%;
+                display: block;
+                image-rendering: pixelated;
+                background: #000
+            }
+
+            .h {
+                position: absolute;
+                padding: 1.2%;
+                text-shadow: 0 1px 3px #000,0 0 6px #000;
+                pointer-events: none
+            }
+
+            #tl {
+                left: 0;
+                top: 0
+            }
+
+            #tr {
+                right: 0;
+                top: 0;
+                width: 24%
+            }
+
+            #bl {
+                left: 0;
+                bottom: 0
+            }
+
+            #br {
+                right: 0;
+                bottom: 0;
+                text-align: right
+            }
+
+            .r {
+                display: flex;
+                align-items: center;
+                gap: .6em;
+                margin-bottom: .35em
+            }
+
+            .r b {
+                width: 2.2em;
+                font-weight: 400;
+                color: var(--dim)
+            }
+
+            .r i {
+                flex: 1;
+                height: .7em;
+                background: #0b1c28;
+                border: 1px solid #22506a;
+                display: block
+            }
+
+            .r u {
+                display: block;
+                height: 100%;
+                width: 100%;
+                background: #4fd0ff
+            }
+
+            #sound {
+                position: absolute;
+                left: 50%;
+                bottom: 2.2%;
+                transform: translateX(-50%);
+                z-index: 2;
+                display: none;
+                align-items: center;
+                gap: .55em;
+                padding: .35em .65em;
+                border: 1px solid #22506a;
+                background: rgba(1,10,18,.82);
+                color: var(--ink);
+                text-shadow: 0 1px 3px #000;
+                pointer-events: auto;
+                white-space: nowrap;
+                font-size: .85em
+            }
+
+            #sound input {
+                width: 7em;
+                accent-color: #4fd0ff;
+                cursor: pointer
+            }
+
+            #sound-value {
+                min-width: 3em;
+                text-align: right;
+                color: var(--dim)
+            }
+
+            #msg {
+                position: absolute;
+                left: 50%;
+                top: 14%;
+                transform: translateX(-50%);
+                color: var(--amber);
+                text-shadow: 0 0 8px #000;
+                text-align: center;
+                opacity: 0;
+                transition: opacity .4s;
+                pointer-events: none;
+                font-size: 1.15em
+            }
+
+            #ov {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(0,6,14,.74);
+                text-align: center
+            }
+
+            .pn {
+                border: 1px solid #2a6f8f;
+                background: #031019;
+                padding: 2% 3.2%;
+                max-width: 84%;
+                box-shadow: 0 0 30px #0a4a6a55
+            }
+
+            h1 {
+                margin: 0 0 .3em;
+                font-size: 3.2em;
+                letter-spacing: .18em;
+                font-weight: 700;
+                color: #8fe8ff;
+                text-shadow: 0 0 18px #1aa0d0
+            }
+
+            .pn p {
+                margin: .4em 0;
+                color: var(--dim)
+            }
+
+            .pn kbd {
+                color: var(--ink);
+                border: 1px solid #2a6f8f;
+                padding: 0 .35em
+            }
+
+            .up {
+                display: grid;
+                grid-template-columns: 7em 1fr 11em 12em;
+                gap: .3em .8em;
+                text-align: left;
+                margin: .7em 0;
+                align-items: center
+            }
+
+            .ok {
+                color: #7dffb0
+            }
+
+            .no {
+                color: #4a6575
+            }
+
+            .up button,.pn>p>button {
+                font: inherit;
+                background: #0a3347;
+                color: #bfe9ff;
+                border: 1px solid #2a6f8f;
+                padding: .25em .6em;
+                cursor: pointer
+            }
+
+            .up button:disabled {
+                background: #081018;
+                color: #4a6575;
+                border-color: #1a3444;
+                cursor: not-allowed
+            }
+
+            .up small {
+                color: var(--dim)
+            }
+        </style>
+    </head>
+    <body>
+        <div id="wrap">
+            <canvas id="c"></canvas>
+            <div class="h" id="tl"></div>
+            <div class="h" id="tr">
+                <div class="r">
+                    <b>O2</b>
+                    <i>
+                        <u id="bo"></u>
+                    </i>
+                </div>
+                <div class="r">
+                    <b>BAT</b>
+                    <i>
+                        <u id="bb"></u>
+                    </i>
+                </div>
+                <div class="r">
+                    <b>HULL</b>
+                    <i>
+                        <u id="bh"></u>
+                    </i>
+                </div>
+            </div>
+            <div class="h" id="bl"></div>
+            <div class="h" id="br"></div>
+            <div id="sound" aria-label="Submarine sound volume">
+                <span>SUB SOUND</span>
+                <input id="sound-volume" type="range" min="0" max="100" value="25" aria-label="Submarine sound volume">
+                <span id="sound-value">25%</span>
+            </div>
+            <div id="msg"></div>
+            <div id="ov"></div>
+        </div>
+        <script>
+            'use strict';
+            /* ================= save.js ================= */
+            const SK = 'abyssrun.v1';
+            const defSave = () => ({
+                c: 0,
+                m: 0,
+                d: 0,
+                up: {
+                    engine: 0,
+                    oxygen: 0,
+                    battery: 0,
+                    hull: 0,
+                    depth: 0,
+                    sonar: 0
+                },
+                rare: [],
+                rec: []
+            });
+            let S = defSave();
+            try {
+                const raw = localStorage.getItem(SK);
+                if (raw && !localStorage.getItem(SK + '.backup'))
+                    localStorage.setItem(SK + '.backup', raw)
+            } catch (e) {}
+            try {
+                const j = JSON.parse(localStorage.getItem(SK));
+                if (j && j.up)
+                    S = Object.assign(defSave(), j, {
+                        up: Object.assign(defSave().up, j.up)
+                    })
+            } catch (e) {}
+            const save = () => {
+                try {
+                    localStorage.setItem(SK, JSON.stringify(S))
+                } catch (e) {}
+            }
+            ;
+
+            /* ================= helpers ================= */
+            const W = 480
+              , H = 270
+              , $ = id => document.getElementById(id);
+            const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+              , lerp = (a, b, t) => a + (b - a) * t;
+            let seed = 20260;
+            const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            const cv = $('c');
+            cv.width = W;
+            cv.height = H;
+            const M = cv.getContext('2d');
+            const sc = document.createElement('canvas');
+            sc.width = W;
+            sc.height = H;
+            const g = sc.getContext('2d');
+            const dk = document.createElement('canvas');
+            dk.width = W;
+            dk.height = H;
+            const dc = dk.getContext('2d');
+            const rgb = (c, a=1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+            function ell(x, y, rx, ry, col) {
+                g.fillStyle = col;
+                rx = Math.max(rx, .6);
+                ry = Math.max(ry, .6);
+                for (let d = -Math.floor(ry); d <= ry; d++) {
+                    const w = rx * Math.sqrt(1 - d * d / (ry * ry));
+                    g.fillRect(Math.round(x - w), Math.round(y + d), Math.max(1, Math.round(2 * w)), 1)
+                }
+            }
+            const wcol = y => {
+                const d = clamp(y / 1900, 0, 1)
+                  , k = Math.pow(d, .6);
+                return [lerp(30, 2, k), lerp(120, 9, k), lerp(150, 22, k)]
+            }
+            ;
+
+            /* ================= world.js ================= */
+            const WW = 2400
+              , fy = x => 520 + x * .62 + Math.sin(x * .013) * 28 + Math.sin(x * .041) * 10;
+            let rocks = [];
+            const items = []
+              , marks = []
+              , vents = []
+              , streams = []
+              , plants = []
+              , bgR = []
+              , chambers = [];
+            const addRock = (x, y, r) => rocks.push({
+                x,
+                y,
+                r,
+                s: rnd(),
+                rev: 0
+            });
+            for (let i = 0; i < 30; i++) {
+                const x = 260 + rnd() * 930
+                  , r = 14 + rnd() * 22;
+                addRock(x, fy(x) - r * .4, r)
+            }
+            for (let i = 0; i < 8; i++) {
+                const x = 300 + rnd() * 850
+                  , r = 12 + rnd() * 12;
+                addRock(x, fy(x) - 90 - rnd() * 220, r)
+            }
+            for (let x = 1200; x <= 2300; x += 46)
+                addRock(x, fy(x) - 440, 30);
+            {
+                let px = 1280
+                  , last = 1200;
+                while (px < 2260) {
+                    const h = 100 + rnd() * 210;
+                    for (let k = 0; k < h; k += 26)
+                        addRock(px, fy(px) - k - 6, 20 + rnd() * 7);
+                    if (rnd() < .55) {
+                        const sx = (px + last) / 2
+                          , len = 40 + rnd() * 50;
+                        for (let k = 0; k < len; k += 26)
+                            addRock(sx, fy(sx) - 410 + k, 18 + rnd() * 6)
+                    }
+                    last = px;
+                    px += 150 + rnd() * 60
+                }
+            }
+            [[900, 70, 0], [1520, 220, 1], [1880, 200, 2], [2220, 220, 3]].forEach( ([cx,up,n], ci) => {
+                const cy = fy(cx) - up;
+                rocks = rocks.filter(r => Math.hypot(r.x - cx, r.y - cy) > 105);
+                const ga = rnd() * 6.28;
+                for (let i = 2; i < 9; i++) {
+                    const a = ga + i / 9 * 6.283;
+                    addRock(cx + Math.cos(a) * 56, cy + Math.sin(a) * 56, 20)
+                }
+                chambers.push({
+                    x: cx,
+                    y: cy
+                });
+                for (let j = 0; j < 3; j++)
+                    items.push({
+                        t: 'r',
+                        x: cx + (j - 1) * 12,
+                        y: cy + (j % 2) * 8 - 4,
+                        id: 'r' + (ci * 3 + j)
+                    })
+            }
+            );
+            [['Survey Buoy Alpha', 520, 'A weathered survey buoy. The last log warns of currents near the shelf edge.'], ['Sunken Trawler', 830, 'A fishing hull, long abandoned. Its hold is full of cracked sample jars.'], ['Kelp Observatory', 1090, 'A research dome grown over with kelp. Its lens still points down toward the caverns.'], ['Crystal Cathedral', 1700, 'Crystal spires rise from a vaulted chamber. The glow pulses like breathing.'], ['Collapsed Drill Rig', 1950, 'A drilling rig, crushed by a cave-in. Its core samples are warm.'], ['Sealed Vent Gate', 2300, 'A pressure door stamped BLACK VENTS. It is sealed for now.']].forEach( (a, i) => {
+                const y = fy(a[1]) - 14;
+                rocks = rocks.filter(r => !(Math.abs(r.x - a[1]) < 55 && r.y > fy(a[1]) - 150 && r.y < fy(a[1]) + 60));
+                marks.push({
+                    n: a[0],
+                    x: a[1],
+                    y,
+                    txt: a[2],
+                    id: 'm' + i,
+                    k: i,
+                    rev: 0
+                })
+            }
+            );
+            [1350, 1640, 1780, 2080, 2160].forEach( (x, i) => {
+                rocks = rocks.filter(r => !(Math.abs(r.x - x) < 45 && r.y > fy(x) - 120));
+                vents.push({
+                    x,
+                    y: fy(x),
+                    o: i * 1.3,
+                    st: 0,
+                    hc: -1,
+                    rev: 0
+                })
+            }
+            );
+            [{
+                x: 560,
+                y: 300,
+                w: 360,
+                h: 230,
+                dx: 1,
+                dy: 0
+            }, {
+                x: 1250,
+                y: 1000,
+                w: 200,
+                h: 260,
+                dx: 0,
+                dy: -1
+            }, {
+                x: 1780,
+                y: 1280,
+                w: 260,
+                h: 200,
+                dx: -1,
+                dy: 0
+            }].forEach(s => streams.push(s));
+            const free = (x, y) => rocks.every(r => Math.hypot(r.x - x, r.y - y) > r.r + 9);
+            function spot(x0, x1, lo, hi) {
+                for (let k = 0; k < 14; k++) {
+                    const x = x0 + rnd() * (x1 - x0)
+                      , y = fy(x) - lo - rnd() * (hi - lo);
+                    if (free(x, y))
+                        return [x, y]
+                }
+                return null
+            }
+            let iid = 0;
+            [[250, 1190, 130, 14, 12], [1230, 2290, 330, 16, 14]].forEach( ([x0,x1,hi,nc,nm]) => {
+                for (let i = 0; i < nc; i++) {
+                    const p = spot(x0, x1, 8, hi);
+                    if (!p)
+                        continue;
+                    const n = 2 + (rnd() * 3 | 0);
+                    for (let j = 0; j < n; j++)
+                        items.push({
+                            t: 'c',
+                            x: p[0] + (rnd() - .5) * 26,
+                            y: p[1] + (rnd() - .5) * 16,
+                            id: 'c' + iid++
+                        })
+                }
+                for (let i = 0; i < nm; i++) {
+                    const p = spot(x0, x1, 5, 60);
+                    if (p)
+                        items.push({
+                            t: 'm',
+                            x: p[0],
+                            y: p[1],
+                            id: 'm' + iid++
+                        })
+                }
+                for (let i = 0; i < (x0 > 1200 ? 3 : 2); i++)
+                    for (const tp of ['o', 'b']) {
+                        const p = spot(x0, x1, 10, hi);
+                        if (p)
+                            items.push({
+                                t: tp,
+                                x: p[0],
+                                y: p[1],
+                                id: tp + iid++
+                            })
+                    }
+                for (let i = 0; i < (x0 > 1200 ? 6 : 4); i++) {
+                    const p = spot(x0, x1, 8, hi);
+                    if (p)
+                        items.push({
+                            t: 'd',
+                            x: p[0],
+                            y: p[1],
+                            id: 'd' + iid++
+                        })
+                }
+            }
+            );
+            for (let x = 60; x < 2340; x += 22 + rnd() * 30)
+                plants.push({
+                    x,
+                    h: 18 + rnd() * 50,
+                    k: x > 1200 ? 1 : 0,
+                    s: rnd() * 6
+                });
+            for (let i = 0; i < 60; i++) {
+                const x = -400 + rnd() * 3200
+                  , r = 20 + rnd() * 40;
+                bgR.push({
+                    x,
+                    y: fy(x) - r * .3,
+                    r,
+                    z: i % 2 ? .7 : .45,
+                    s: rnd()
+                })
+            }
+            const base = {
+                x: 170,
+                y: fy(170) - 6
+            };
+            const resetItems = () => items.forEach(i => {
+                i.taken = i.t === 'r' && S.rare.includes(i.id);
+                i.rev = 0
+            }
+            );
+            resetItems();
+            const region = (x, y) => x >= 2330 ? 'Black Vents' : (x >= 1200 && y > fy(x) - 440) ? 'Crystal Caverns' : 'Twilight Shelf';
+
+            /* ================= survival.js / submarine.js ================= */
+            const UP = [['engine', 'Engine', 'Faster movement: +18% thrust', 6, 8, 3, 4, 5], ['oxygen', 'Oxygen Tank', 'Longer expeditions: +25 oxygen', 4, 6, 2, 2, 5], ['battery', 'Battery', 'Longer light and sonar: +30 battery', 5, 7, 2, 2, 5], ['hull', 'Hull Plating', 'Better collision protection: +25 hull', 4, 5, 5, 6, 5], ['depth', 'Pressure Hull', 'Reach deeper regions: +52 m depth', 12, 16, 7, 9, 3, 2], ['sonar', 'Sonar Array', 'Detect objects farther away: +60 range', 7, 8, 2, 3, 3, 1]];
+            const upCost = (u, l) => ({
+                c: u[3] + u[4] * l,
+                m: u[5] + u[6] * l,
+                d: (u[8] || 0) * (l + 1)
+            });
+            const stats = () => ({
+                o2: 100 + 25 * S.up.oxygen,
+                bat: 100 + 30 * S.up.battery,
+                hull: 100 + 25 * S.up.hull,
+                acc: 120 * (1 + .18 * S.up.engine),
+                lim: 1000 + 420 * S.up.depth,
+                sr: 200 + 60 * S.up.sonar
+            });
+            const sub = {
+                x: base.x,
+                y: base.y - 50,
+                vx: 0,
+                vy: 0,
+                f: 1,
+                o2: 100,
+                bat: 100,
+                hull: 100,
+                cd: 0,
+                light: true,
+                tilt: 0
+            };
+            const dive = {
+                c: 0,
+                m: 0,
+                d: 0,
+                rare: []
+            };
+            const ICOL = {
+                c: '80,240,255',
+                m: '220,190,140',
+                r: '255,120,240',
+                d: '160,255,140',
+                o: '120,200,255',
+                b: '255,230,90'
+            };
+            const pops = [];
+            const pop = (s, x, y, c) => pops.push({
+                s,
+                x,
+                y,
+                c,
+                l: 1.4
+            });
+            const sonar = {
+                r: -1,
+                cd: 0,
+                x: 0,
+                y: 0
+            };
+            const cam = {
+                x: base.x,
+                y: base.y - 60
+            };
+            function refill() {
+                const s = stats();
+                sub.o2 = s.o2;
+                sub.bat = s.bat;
+                sub.hull = s.hull
+            }
+            refill();
+            const K = {};
+            let state = 'title'
+              , t = 0
+              , shake = 0
+              , msgT = 0
+              , warn = {
+                o2: 0,
+                bat: 0,
+                hull: 0
+            }
+              , near = null
+              , lastBar = 0;
+
+            /* ================= audio ================= */
+            let ac, mute = false, droneG;
+            let droneVolume = .25;
+            const volumeSlider = $('sound-volume');
+            const volumeLabel = $('sound-value');
+            function applyDroneVolume() {
+                if (droneG)
+                    droneG.gain.value = mute ? 0 : .06 * droneVolume;
+                volumeLabel.textContent = Math.round(droneVolume * 100) + '%';
+            }
+            volumeSlider.addEventListener('input', () => {
+                droneVolume = Number(volumeSlider.value) / 100;
+                applyDroneVolume();
+            });
+            volumeSlider.addEventListener('keydown', e => e.stopPropagation());
+            function audio() {
+                if (ac)
+                    return;
+                try {
+                    ac = new (window.AudioContext || window.webkitAudioContext)();
+                    const f = ac.createBiquadFilter();
+                    f.type = 'lowpass';
+                    f.frequency.value = 170;
+                    droneG = ac.createGain();
+                    droneG.gain.value = mute ? 0 : .06 * droneVolume;
+                    [48, 72.5, 96.3].forEach( (fr, i) => {
+                        const o = ac.createOscillator();
+                        o.type = i ? 'sine' : 'sawtooth';
+                        o.frequency.value = fr;
+                        o.connect(f);
+                        o.start()
+                    }
+                    );
+                    f.connect(droneG);
+                    droneG.connect(ac.destination)
+                } catch (e) {}
+            }
+            function tone(f, d, v, ty, f2) {
+                if (!ac || mute)
+                    return;
+                const o = ac.createOscillator()
+                  , n = ac.createGain()
+                  , T = ac.currentTime;
+                o.type = ty || 'sine';
+                o.frequency.setValueAtTime(f, T);
+                if (f2)
+                    o.frequency.exponentialRampToValueAtTime(f2, T + d);
+                n.gain.setValueAtTime(v, T);
+                n.gain.exponentialRampToValueAtTime(.0001, T + d);
+                o.connect(n);
+                n.connect(ac.destination);
+                o.start();
+                o.stop(T + d)
+            }
+
+            /* ================= interface.js ================= */
+            function msg(s, c) {
+                const e = $('msg');
+                e.textContent = s;
+                e.style.color = c || '#ffb84a';
+                e.style.opacity = 1;
+                msgT = 3.2
+            }
+            const ov = $('ov');
+            function panel(h) {
+                ov.style.display = 'flex';
+                ov.innerHTML = '<div class="pn">' + h + '</div>'
+            }
+            function hide() {
+                ov.style.display = 'none';
+                $('sound').style.display = 'none'
+            }
+            const CTRL = '<p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move &nbsp; <kbd>F</kbd> searchlight &nbsp; <kbd>E</kbd> interact &nbsp; <kbd>Q</kbd> sonar &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>Esc</kbd> pause</p>';
+            function titleScreen() {
+                panel('<h1>ABYSS RUN</h1><p style="color:#5f93ad">Pixel Ocean &middot; Abyss Run v2 — Balanced Exploration</p><p>Pilot INSPIRUS-07 through the Twilight Shelf and into the Crystal Caverns.<br>Collect, discover, return to base, dive deeper.</p>' + CTRL + '<p style="color:#8fe8ff">Press Enter to dive' + (S.rec.length || S.c || S.m ? ' &mdash; progress loaded' : '') + '</p>')
+            }
+            let lastDep = '';
+            function need(u, l) {
+                const k = upCost(u, l)
+                  , r = [];
+                if (S.c < k.c)
+                    r.push((k.c - S.c) + ' more crystals');
+                if (S.m < k.m)
+                    r.push((k.m - S.m) + ' more metal');
+                if (S.d < k.d)
+                    r.push((k.d - S.d) + ' more data');
+                return r
+            }
+            function dockScreen() {
+                let h = '<h1 style="font-size:2em">RESEARCH BASE</h1><p>' + lastDep + 'Hull, oxygen and battery restored. Progress saved.</p><p style="color:#8fe8ff">Banked: ' + S.c + ' crystals &nbsp; ' + S.m + ' metal &nbsp; ' + S.d + ' research data &nbsp; Records ' + S.rec.length + '/' + marks.length + '</p><div class="up">';
+                UP.forEach( (u, i) => {
+                    const l = S.up[u[0]];
+                    if (l >= u[7]) {
+                        h += `<b>${u[1]}</b><span>${u[2]}<br><small>Level ${l} (max)</small></span><span class=ok>Fully upgraded</span><span><button disabled>MAX</button></span>`;
+                        return
+                    }
+                    const k = upCost(u, l)
+                      , nd = need(u, l)
+                      , ok = !nd.length
+                      , cs = k.c + ' crystals, ' + k.m + ' metal' + (k.d ? ', ' + k.d + ' data' : '');
+                    h += `<b>${u[1]}</b><span>${u[2]}<br><small>Level ${l} &rarr; ${l + 1}</small></span><span class="${ok ? 'ok' : 'no'}">${cs}</span><span><button data-buy="${i}" ${ok ? '' : 'disabled'}>${ok ? 'Buy [' + (i + 1) + ']' : 'Need ' + nd.join(' + ')}</button></span>`
+                }
+                );
+                panel(h + '</div><p><button data-undock="1">Undock [E]</button></p>')
+            }
+            function pauseScreen() {
+                panel('<h1 style="font-size:2em">PAUSED</h1>' + CTRL + '<p style="color:#8fe8ff">Esc or Enter to resume</p>');
+                $('sound').style.display = 'flex'
+            }
+            function hud() {
+                const s = stats()
+                  , dep = Math.max(0, sub.y / 8) | 0
+                  , bd = Math.hypot(sub.x - base.x, sub.y - base.y);
+                $('tl').innerHTML = `<b style="color:#8fe8ff">INSPIRUS-07</b><br>${region(sub.x, sub.y)}<br>Depth ${dep} m / ${(s.lim / 8) | 0} m<br><span style="color:var(--dim)">Base ${(bd / 8) | 0} m ${sub.x < base.x - 20 ? '&rarr;' : sub.x > base.x + 20 ? '&larr;' : ''}</span>`;
+                const bar = (id, v, mx) => {
+                    const e = $(id)
+                      , p = v / mx;
+                    e.style.width = clamp(p * 100, 0, 100) + '%';
+                    e.style.background = p < .15 && Math.floor(t * 4) % 2 ? '#ff3a2a' : p < .3 ? '#ffb84a' : '#4fd0ff'
+                }
+                ;
+                bar('bo', sub.o2, s.o2);
+                bar('bb', sub.bat, s.bat);
+                bar('bh', sub.hull, s.hull);
+                const goal = S.rec.length < marks.length ? `Goal: scan a landmark (${S.rec.length}/${marks.length})` : (sub.x < 1200 ? 'Goal: explore the Crystal Caverns' : 'Goal: return to base and bank cargo');
+                $('bl').innerHTML = `<span style="color:var(--dim)">CARGO / BANK</span><br><span style="color:#5af0ff">&#9670; Crystals ${dive.c}</span> <span style="color:var(--dim)">/ ${S.c}</span><br><span style="color:#dcbe8c">&#9635; Metal ${dive.m}</span> <span style="color:var(--dim)">/ ${S.m}</span><br><span style="color:#a0ff8c">&#9632; Data ${dive.d}</span> <span style="color:var(--dim)">/ ${S.d}</span><br><span style="color:var(--amber)">${goal}</span><br><span style="color:var(--dim)">Press E near a glowing item to collect</span>`;
+                const sr = sonar.cd > 0 ? 'charging ' + Math.ceil(sonar.cd) + 's' : sub.bat < 3 ? 'no power' : 'ready [Q]';
+                $('br').innerHTML = `<span style="color:var(--amber)">${near ? near.p : ''}</span><br>Sonar ${sr}<br>Light ${sub.light && sub.bat > 0 ? 'ON' : 'OFF'} [F]`
+            }
+
+            /* ================= upgrades.js / resources.js ================= */
+            function buy(i) {
+                const u = UP[i];
+                if (!u)
+                    return;
+                const l = S.up[u[0]];
+                if (l >= u[7])
+                    return;
+                const c = upCost(u, l);
+                if (S.c < c.c || S.m < c.m || S.d < c.d) {
+                    tone(120, .2, .1, 'square');
+                    return
+                }
+                S.c -= c.c;
+                S.m -= c.m;
+                S.d -= c.d;
+                S.up[u[0]]++;
+                refill();
+                save();
+                tone(520, .15, .12, 'triangle', 880);
+                dockScreen()
+            }
+            function dock() {
+                lastDep = (dive.c || dive.m || dive.d) ? 'Cargo banked: +' + dive.c + ' crystals, +' + dive.m + ' metal, +' + dive.d + ' data. ' : '';
+                S.c += dive.c;
+                S.m += dive.m;
+                S.d += dive.d;
+                dive.rare.forEach(r => {
+                    if (!S.rare.includes(r))
+                        S.rare.push(r)
+                }
+                );
+                dive.c = dive.m = dive.d = 0;
+                dive.rare = [];
+                refill();
+                resetItems();
+                sub.vx = sub.vy = 0;
+                save();
+                state = 'dock';
+                tone(330, .3, .1, 'triangle', 660);
+                dockScreen()
+            }
+            function die(why) {
+                const lc = Math.ceil(dive.c / 2)
+                  , lm = Math.ceil(dive.m / 2)
+                  , ld = Math.ceil(dive.d / 2);
+                S.c += dive.c - lc;
+                S.m += dive.m - lm;
+                S.d += dive.d - ld;
+                dive.d = 0;
+                dive.c = dive.m = 0;
+                dive.rare = [];
+                refill();
+                resetItems();
+                sub.x = base.x;
+                sub.y = base.y - 50;
+                sub.vx = sub.vy = 0;
+                save();
+                state = 'dead';
+                tone(90, .8, .2, 'sawtooth', 40);
+                panel(`<h1 style="font-size:2em;color:#ff7a5a">SUBMARINE DISABLED</h1><p>${why}. The base tow drone recovered you.<br>Banked resources and discoveries are safe. Half of your cargo was lost (${lc} crystals, ${lm} metal, ${ld} data).</p><p style="color:#8fe8ff">Press Enter to redeploy</p>`)
+            }
+            function interact() {
+                if (!near)
+                    return;
+                if (near.k === 'base')
+                    return dock();
+                if (near.k === 'mark') {
+                    const m = near.o;
+                    if (m.done)
+                        return;
+                    m.done = 1;
+                    if (!S.rec.includes(m.id))
+                        S.rec.push(m.id);
+                    dive.c += 5;
+                    dive.d += 2;
+                    save();
+                    pop('DATA +2', m.x, m.y - 40, ICOL.d);
+                    tone(660, .4, .12, 'triangle', 990);
+                    msg('RECORD LOGGED: ' + m.n + '  +5 crystals, +2 research data');
+                    setTimeout( () => msg(m.txt, '#9fe8ff'), 2600);
+                    return
+                }
+                let n = 0;
+                for (const i of items) {
+                    if (i.taken || Math.hypot(i.x - sub.x, i.y - sub.y) > 40)
+                        continue;
+                    i.taken = 1;
+                    n++;
+                    if (i.t === 'c') {
+                        dive.c++;
+                        pop('CRYSTAL +1', i.x, i.y, ICOL.c)
+                    } else if (i.t === 'm') {
+                        dive.m++;
+                        pop('METAL +1', i.x, i.y, ICOL.m)
+                    } else if (i.t === 'd') {
+                        dive.d++;
+                        pop('DATA +1', i.x, i.y, ICOL.d)
+                    } else if (i.t === 'o') {
+                        sub.o2 = Math.min(stats().o2, sub.o2 + 30);
+                        pop('OXYGEN +30', i.x, i.y, ICOL.o)
+                    } else if (i.t === 'b') {
+                        sub.bat = Math.min(stats().bat, sub.bat + 30);
+                        pop('BATTERY +30', i.x, i.y, ICOL.b)
+                    } else {
+                        dive.c += 5;
+                        dive.rare.push(i.id);
+                        pop('RARE CRYSTAL +5', i.x, i.y, ICOL.r);
+                        msg('RARE CRYSTAL  +5', '#ff8cf0')
+                    }
+                }
+                if (n)
+                    tone(760 + n * 40, .12, .1, 'triangle', 1100)
+            }
+            marks.forEach(m => m.done = S.rec.includes(m.id));
+
+            /* ================= sonar.js ================= */
+            function sonarPulse() {
+                if (state !== 'play' || sonar.cd > 0 || sub.bat < 6)
+                    return;
+                sub.bat -= 3;
+                sonar.cd = 2.8;
+                sonar.r = 0;
+                sonar.x = sub.x;
+                sonar.y = sub.y;
+                tone(1300, .9, .14, 'sine', 500)
+            }
+            function sonarUpdate(dt) {
+                if (sonar.cd > 0)
+                    sonar.cd -= dt;
+                if (sonar.r < 0)
+                    return;
+                sonar.r += 230 * dt;
+                const R = sonar.r
+                  , sr = stats().sr;
+                const tag = o => {
+                    if (Math.abs(Math.hypot(o.x - sonar.x, o.y - sonar.y) - R) < 10)
+                        o.rev = t + 9
+                }
+                ;
+                items.forEach(i => !i.taken && tag(i));
+                marks.forEach(tag);
+                vents.forEach(tag);
+                rocks.forEach(tag);
+                if (R > sr)
+                    sonar.r = -1
+            }
+
+            /* ================= main.js (update) ================= */
+            function hit(imp) {
+                if (sub.cd > 0 || imp < 38)
+                    return;
+                const d = imp > 75 ? 7 : 3;
+                sub.hull -= d;
+                sub.cd = 1;
+                shake = .35;
+                tone(80, .3, .25, 'sawtooth', 40);
+                msg('HULL IMPACT -' + d, '#ff6a4a')
+            }
+            const bub = [];
+            function update(dt) {
+                const st = stats();
+                let ax = 0
+                  , ay = 0;
+                if (K.KeyA || K.ArrowLeft)
+                    ax--;
+                if (K.KeyD || K.ArrowRight)
+                    ax++;
+                if (K.KeyW || K.ArrowUp)
+                    ay--;
+                if (K.KeyS || K.ArrowDown)
+                    ay++;
+                const n = Math.hypot(ax, ay) || 1;
+                sub.vx += ax / n * st.acc * dt;
+                sub.vy += ay / n * st.acc * dt;
+                for (const s of streams)
+                    if (sub.x > s.x && sub.x < s.x + s.w && sub.y > s.y && sub.y < s.y + s.h) {
+                        sub.vx += s.dx * 60 * dt;
+                        sub.vy += s.dy * 60 * dt
+                    }
+                const dr = Math.exp(-1.6 * dt);
+                sub.vx *= dr;
+                sub.vy *= dr;
+                sub.x += sub.vx * dt;
+                sub.y += sub.vy * dt;
+                if (ax)
+                    sub.f = ax;
+                else if (Math.abs(sub.vx) > 12)
+                    sub.f = Math.sign(sub.vx);
+                sub.tilt = lerp(sub.tilt, clamp(sub.vy / 70, -.6, .6), Math.min(1, dt * 5));
+                sub.cd -= dt;
+                for (const r of rocks) {
+                    const dx = sub.x - r.x
+                      , dy = sub.y - r.y;
+                    if (Math.abs(dx) > r.r + 10 || Math.abs(dy) > r.r + 10)
+                        continue;
+                    const d = Math.hypot(dx, dy) || .01;
+                    if (d < r.r + 8) {
+                        const nx = dx / d
+                          , ny = dy / d;
+                        sub.x = r.x + nx * (r.r + 8);
+                        sub.y = r.y + ny * (r.r + 8);
+                        const vn = sub.vx * nx + sub.vy * ny;
+                        if (vn < 0) {
+                            sub.vx -= 1.4 * vn * nx;
+                            sub.vy -= 1.4 * vn * ny;
+                            hit(-vn)
+                        }
+                    }
+                }
+                const f = fy(sub.x) - 9;
+                if (sub.y > f) {
+                    sub.y = f;
+                    if (sub.vy > 0) {
+                        hit(sub.vy);
+                        sub.vy *= -.3
+                    }
+                }
+                if (sub.y < 14) {
+                    sub.y = 14;
+                    sub.vy = Math.max(0, sub.vy)
+                }
+                if (sub.x < 12) {
+                    sub.x = 12;
+                    sub.vx = Math.max(0, sub.vx)
+                }
+                if (sub.x > 2330) {
+                    sub.x = 2330;
+                    sub.vx = Math.min(0, sub.vx);
+                    if (msgT <= 0)
+                        msg('VENT GATE SEALED - Black Vents are not yet reachable', '#9fe8ff')
+                }
+                if (sub.y > st.lim) {
+                    sub.y = st.lim;
+                    sub.vy = Math.min(0, sub.vy);
+                    if (msgT <= 0)
+                        msg('PRESSURE LIMIT - upgrade the Pressure Hull to dive deeper')
+                } else if (sub.y > st.lim - 70 && msgT <= 0)
+                    msg('Approaching pressure limit', '#ffb84a');
+                sub.o2 -= .21125 * dt;
+                sub.bat -= (.0245 + (sub.light && sub.bat > 0 ? .147 : 0)) * dt;
+                if (sub.o2 / st.o2 < .2 && Math.floor(t * .7) !== Math.floor((t - dt) * .7))
+                    tone(440, .15, .1, 'square');
+                for (let i = pops.length - 1; i >= 0; i--) {
+                    pops[i].l -= dt;
+                    pops[i].y -= 14 * dt;
+                    if (pops[i].l <= 0)
+                        pops.splice(i, 1)
+                }
+                if (sub.bat < 0)
+                    sub.bat = 0;
+                for (const v of vents) {
+                    const ph = (t + v.o) % 7;
+                    v.st = ph < 4 ? 0 : ph < 5.5 ? 1 : 2;
+                    if (v.st === 2 && Math.abs(sub.x - v.x) < 18 && sub.y < v.y && sub.y > v.y - 140) {
+                        sub.vy -= 220 * dt;
+                        const c = Math.floor((t + v.o) / 7);
+                        if (v.hc !== c) {
+                            v.hc = c;
+                            sub.hull -= 6;
+                            shake = .4;
+                            tone(100, .4, .2, 'sawtooth', 60);
+                            msg('VENT BLAST -10 hull', '#ff6a4a')
+                        }
+                    }
+                }
+                [['o2', sub.o2 / st.o2, 'OXYGEN'], ['bat', sub.bat / st.bat, 'BATTERY'], ['hull', sub.hull / st.hull, 'HULL']].forEach( ([k,p,n]) => {
+                    const lv = p < .15 ? 2 : p < .3 ? 1 : 0;
+                    if (lv > warn[k]) {
+                        msg(n + (lv > 1 ? ' CRITICAL - return to base!' : ' LOW'), lv > 1 ? '#ff4a3a' : '#ffb84a');
+                        tone(lv > 1 ? 440 : 330, .25, .12, 'square')
+                    }
+                    warn[k] = lv > 0 && p < .3 ? lv : 0
+                }
+                );
+                if (sub.hull <= 0)
+                    die('Hull breached');
+                else if (sub.o2 <= 0)
+                    die('Oxygen depleted');
+                sonarUpdate(dt);
+                near = null;
+                const bd = Math.hypot(sub.x - base.x, sub.y - (base.y - 26));
+                if (bd < 62)
+                    near = {
+                        k: 'base',
+                        p: '[E] Dock at base'
+                    };
+                else {
+                    for (const m of marks)
+                        if (Math.hypot(sub.x - m.x, sub.y - m.y) < 60) {
+                            near = {
+                                k: 'mark',
+                                o: m,
+                                p: m.done ? m.n + ' (logged)' : '[E] Scan ' + m.n
+                            };
+                            break
+                        }
+                    if (!near)
+                        for (const i of items)
+                            if (!i.taken && Math.hypot(sub.x - i.x, sub.y - i.y) < 44) {
+                                near = {
+                                    k: 'item',
+                                    p: '[E] Collect'
+                                };
+                                break
+                            }
+                }
+                const sp = Math.hypot(sub.vx, sub.vy);
+                if (Math.random() < dt * sp / 14)
+                    bub.push({
+                        x: sub.x - sub.f * 15,
+                        y: sub.y + 2,
+                        vy: 12 + Math.random() * 14,
+                        l: 1.6
+                    });
+                for (let i = bub.length - 1; i >= 0; i--) {
+                    const b = bub[i];
+                    b.y -= b.vy * dt;
+                    b.x += Math.sin(t * 5 + i) * .2;
+                    b.l -= dt;
+                    if (b.l <= 0)
+                        bub.splice(i, 1)
+                }
+                shake = Math.max(0, shake - dt);
+                if (msgT > 0) {
+                    msgT -= dt;
+                    if (msgT <= 0)
+                        $('msg').style.opacity = 0
+                }
+            }
+
+            /* ================= camera.js + rendering ================= */
+            const snow = Array.from({
+                length: 90
+            }, () => ({
+                x: Math.random() * W,
+                y: Math.random() * H,
+                z: .3 + Math.random() * 1.2,
+                s: Math.random()
+            }));
+            const vig = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .62);
+            vig.addColorStop(0, 'rgba(0,0,0,0)');
+            vig.addColorStop(1, 'rgba(0,0,6,.7)');
+            function rockCol(x) {
+                return x > 1200 ? [[34, 30, 58], [52, 46, 84], [88, 80, 128]] : [[34, 44, 54], [54, 68, 80], [92, 112, 124]]
+            }
+            function blob(sx, sy, r, s, c) {
+                ell(sx, sy, r, r * .82, rgb(c[0]));
+                ell(sx + (s - .5) * r * .5, sy + r * .25, r * .55, r * .4, rgb(c[0]));
+                ell(sx - r * .12, sy - r * .12, r * .8, r * .62, rgb(c[1]));
+                ell(sx - r * .3, sy - r * .35, r * .42, r * .28, rgb(c[2]))
+            }
+            function floorLayer(z, body, top, fog) {
+                for (let sx = 0; sx < W; sx++) {
+                    const wx = (sx - W / 2) / z + cam.x
+                      , sy = Math.round((fy(wx) - cam.y) * z + H / 2);
+                    if (sy >= H)
+                        continue;
+                    const cav = wx > 1200;
+                    g.fillStyle = top || (cav ? '#463a68' : '#5f6c68');
+                    g.fillRect(sx, sy, 1, 2);
+                    g.fillStyle = body || (cav ? '#282242' : '#38423f');
+                    g.fillRect(sx, sy + 2, 1, 14);
+                    g.fillStyle = body ? body : (cav ? '#191530' : '#222a2c');
+                    g.fillRect(sx, sy + 16, 1, H)
+                }
+            }
+            function kelp(sx, sy, h, z, col, s) {
+                g.fillStyle = col;
+                const w = Math.max(1, Math.round(2 * z));
+                for (let i = 0; i < h; i += 4)
+                    g.fillRect(Math.round(sx + Math.sin(t * 1.3 + i * .06 + s) * i * .07 * z), Math.round(sy - i * z), w, Math.ceil(4 * z))
+            }
+            function drawSub(sx, sy) {
+                const f = sub.f
+                  , P = (dx, dy, w, h, c) => {
+                    g.fillStyle = c;
+                    g.fillRect(Math.round(sx + (f > 0 ? dx : -dx - w)), Math.round(sy + dy), w, h)
+                }
+                ;
+                const fl = sub.cd > .6 && Math.floor(t * 14) % 2;
+                P(-17, -1, 3, 2, '#41505c');
+                P(-16, -6, 3, 5, '#8a6c1e');
+                P(-15, 2, 2, 3, '#8a6c1e');
+                const pr = Math.floor(t * 25) % 2;
+                P(-19, pr ? -4 : -1, 2, pr ? 3 : 5, '#9fb3bd');
+                ell(sx, sy + 1, 13, 6, fl ? '#ff6a4a' : '#9c7418');
+                ell(sx, sy, 13, 6, fl ? '#ff9a7a' : '#e0aa2c');
+                ell(sx - f, sy - 3, 9, 2, '#f6cf62');
+                P(-3, 5, 10, 2, '#41505c');
+                P(4, -9, 3, 3, '#41505c');
+                ell(sx + f * 5, sy - 2, 4, 3, '#5fd4f0');
+                P(3, -4, 2, 1, '#eaffff');
+                P(9, 0, 5, 3, '#41505c');
+                P(13, -1, 2, 3, '#fff6c0');
+                g.fillStyle = '#ff5a3a';
+                g.fillRect(Math.round(sx - f * 4), Math.round(sy + 3), 2, 1)
+            }
+            function render() {
+                const cx = cam.x
+                  , cy = cam.y;
+                g.save();
+                if (shake > 0)
+                    g.translate((Math.random() - .5) * 3 | 0, (Math.random() - .5) * 3 | 0);
+                const gr = g.createLinearGradient(0, 0, 0, H);
+                gr.addColorStop(0, rgb(wcol(cy - H / 2)));
+                gr.addColorStop(1, rgb(wcol(cy + H / 2)));
+                g.fillStyle = gr;
+                g.fillRect(-4, -4, W + 8, H + 8);
+                const sh = clamp(1 - cy / 900, 0, 1);
+                if (sh > 0) {
+                    g.fillStyle = `rgba(150,230,255,${.07 * sh})`;
+                    for (let i = 0; i < 6; i++) {
+                        const x = i * 90 - (cx * .3 % 90) + Math.sin(t * .4 + i) * 10;
+                        g.beginPath();
+                        g.moveTo(x, 0);
+                        g.lineTo(x + 26, 0);
+                        g.lineTo(x - 30, H);
+                        g.lineTo(x - 70, H);
+                        g.fill()
+                    }
+                }
+                const fogc = wcol(cy + 40);
+                for (const z of [.45, .7]) {
+                    floorLayer(z, z < .5 ? '#0f1a20' : '#172228', z < .5 ? '#16262e' : '#1e303a');
+                    for (const b of bgR) {
+                        if (b.z !== z)
+                            continue;
+                        const sx = (b.x - cx) * z + W / 2
+                          , sy = (b.y - cy) * z + H / 2;
+                        if (sx < -90 || sx > W + 90 || sy < -60 || sy > H + 60)
+                            continue;
+                        const c = z < .5 ? [[14, 24, 30], [20, 34, 42], [28, 46, 56]] : [[20, 32, 40], [30, 46, 56], [44, 66, 78]];
+                        blob(sx, sy, b.r * z, b.s, c)
+                    }
+                    g.fillStyle = rgb(fogc, z < .5 ? .55 : .35);
+                    g.fillRect(0, 0, W, H)
+                }
+                floorLayer(1);
+                const S1 = (x, y) => [(x - cx) + W / 2, (y - cy) + H / 2];
+                for (const p of plants) {
+                    const [sx,sy] = S1(p.x, fy(p.x));
+                    if (sx < -20 || sx > W + 20)
+                        continue;
+                    if (!p.k)
+                        kelp(sx, sy + 2, p.h, 1, p.s > 3 ? '#2e7a58' : '#245f4a', p.s);
+                    else {
+                        g.fillStyle = p.s > 3 ? '#8a6cff' : '#4fd0ff';
+                        for (let i = 0; i < p.h * .6; i += 2) {
+                            const w = Math.max(1, Math.round((p.h * .6 - i) / 7));
+                            g.fillRect(Math.round(sx - w / 2), Math.round(sy - i), w, 2)
+                        }
+                    }
+                }
+                for (const s of streams) {
+                    const [sx,sy] = S1(s.x, s.y);
+                    if (sx > W || sx + s.w < 0 || sy > H || sy + s.h < 0)
+                        continue;
+                    g.fillStyle = 'rgba(190,240,255,.3)';
+                    for (let k = 0; k < 16; k++) {
+                        let px, py;
+                        if (s.dx) {
+                            px = s.x + ((k * 67 + t * 70 * s.dx) % s.w + s.w) % s.w;
+                            py = s.y + (k * 37) % s.h
+                        } else {
+                            px = s.x + (k * 37) % s.w;
+                            py = s.y + ((k * 53 + t * 70 * s.dy) % s.h + s.h) % s.h
+                        }
+                        const [a,b] = S1(px, py);
+                        g.fillRect(a, b, s.dx ? 7 : 1, s.dx ? 1 : 7)
+                    }
+                }
+                for (const r of rocks) {
+                    const sx = r.x - cx + W / 2
+                      , sy = r.y - cy + H / 2;
+                    if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60)
+                        continue;
+                    blob(sx, sy, r.r, r.s, rockCol(r.x))
+                }
+                {
+                    const [sx,sy] = S1(base.x, base.y);
+                    ell(sx, sy - 18, 22, 16, '#26343f');
+                    ell(sx, sy - 20, 22, 15, '#3c5362');
+                    ell(sx - 6, sy - 26, 10, 6, '#6f90a2');
+                    g.fillStyle = '#1a252e';
+                    g.fillRect(sx - 30, sy - 4, 60, 8);
+                    g.fillStyle = '#2e414e';
+                    g.fillRect(sx - 34, sy, 68, 6);
+                    g.fillStyle = '#41505c';
+                    g.fillRect(sx + 10, sy - 46, 2, 24);
+                    g.fillStyle = Math.floor(t * 2) % 2 ? '#ff5a3a' : '#6a2a22';
+                    g.fillRect(sx + 9, sy - 48, 4, 3);
+                    g.fillStyle = '#ffd878';
+                    g.fillRect(sx - 14, sy - 22, 4, 3);
+                    g.fillRect(sx - 4, sy - 22, 4, 3);
+                    g.fillRect(sx + 4, sy - 22, 4, 3)
+                }
+                for (const m of marks) {
+                    const [sx,sy] = S1(m.x, m.y);
+                    if (sx < -40 || sx > W + 40)
+                        continue;
+                    g.fillStyle = '#232e38';
+                    g.fillRect(sx - 18, sy - 2, 36, 6);
+                    g.fillRect(sx - 14, sy - 34, 5, 32);
+                    g.fillRect(sx + 8, sy - 24, 4, 22);
+                    g.fillRect(sx - 14, sy - 36, 26, 4);
+                    if (m.k % 2) {
+                        ell(sx + 2, sy - 10, 9, 8, '#2c3a46');
+                        ell(sx + 2, sy - 12, 7, 5, '#3d4f5e')
+                    }
+                    g.fillStyle = m.done ? '#5dffa8' : (Math.floor(t * 2) % 2 ? '#ffb84a' : '#704a1a');
+                    g.fillRect(sx - 13, sy - 40, 3, 3)
+                }
+                for (const v of vents) {
+                    const [sx,sy] = S1(v.x, v.y);
+                    if (sx < -30 || sx > W + 30)
+                        continue;
+                    ell(sx, sy + 2, 14, 6, '#1a1418');
+                    ell(sx, sy, 9, 4, '#2c1e1e');
+                    if (v.st > 0) {
+                        g.fillStyle = Math.floor(t * 8) % 2 ? '#ff8a2a' : '#c43a1a';
+                        g.fillRect(sx - 4, sy - 3, 8, 2)
+                    }
+                    g.fillStyle = '#ffcc33';
+                    g.fillRect(sx + 16, sy - 12, 6, 6);
+                    g.fillStyle = '#120c04';
+                    g.fillRect(sx + 18, sy - 11, 2, 3);
+                    g.fillRect(sx + 18, sy - 7, 2, 1);
+                    if (v.st === 2)
+                        for (let i = 0; i < 140; i += 3) {
+                            g.fillStyle = `rgba(255,${150 + i}, 60,${.85 - i / 170})`;
+                            g.fillRect(Math.round(sx - 4 + Math.sin(i * .3 + t * 20) * 2 * (i / 70)), sy - i, 7, 3)
+                        }
+                    else if (v.st === 1 && Math.random() < .5)
+                        bub.push({
+                            x: v.x + (Math.random() - .5) * 8,
+                            y: v.y - 3,
+                            vy: 30,
+                            l: .8
+                        })
+                }
+                for (const i of items) {
+                    if (i.taken)
+                        continue;
+                    const [sx,sy] = S1(i.x, i.y);
+                    if (sx < -8 || sx > W + 8 || sy < -8 || sy > H + 8)
+                        continue;
+                    const p = Math.floor(t * 3 + i.x) % 3 === 0;
+                    {
+                        const dx = i.x - sub.x
+                          , dy = i.y - sub.y
+                          , d = Math.hypot(dx, dy)
+                          , la = sub.f > 0 ? sub.tilt : Math.PI - sub.tilt
+                          , df = Math.abs(((Math.atan2(dy, dx) - la + 9.4248) % 6.2832) - 3.1416);
+                        if (sub.light && sub.bat > 0 && d < 190 && df < .4)
+                            ell(sx, sy, 9, 9, `rgba(${ICOL[i.t]},.3)`)
+                    }
+                    if (i.t === 'c') {
+                        g.fillStyle = p ? '#bffcff' : '#4fe0ff';
+                        g.fillRect(sx - 1, sy - 4, 2, 8);
+                        g.fillStyle = '#2a9ec8';
+                        g.fillRect(sx - 2, sy - 2, 4, 4);
+                        g.fillStyle = '#eaffff';
+                        g.fillRect(sx - 1, sy - 3, 1, 2)
+                    } else if (i.t === 'm') {
+                        g.fillStyle = '#8c949c';
+                        g.fillRect(sx - 3, sy - 2, 6, 4);
+                        g.fillStyle = '#b5623a';
+                        g.fillRect(sx - 3, sy, 3, 2);
+                        g.fillStyle = '#c9d1d8';
+                        g.fillRect(sx - 2, sy - 2, 2, 1)
+                    } else if (i.t === 'd') {
+                        g.fillStyle = p ? '#eaffd8' : '#7dff6a';
+                        g.fillRect(sx - 3, sy - 3, 6, 6);
+                        g.fillStyle = '#10301a';
+                        g.fillRect(sx - 1, sy - 1, 2, 2)
+                    } else if (i.t === 'o') {
+                        ell(sx, sy, 4, 5, '#7fc8ff');
+                        ell(sx - 1, sy - 1, 2, 2, '#eaf8ff')
+                    } else if (i.t === 'b') {
+                        g.fillStyle = '#ffe05a';
+                        g.fillRect(sx - 3, sy - 3, 6, 7);
+                        g.fillStyle = '#3a2e08';
+                        g.fillRect(sx - 1, sy - 5, 2, 2);
+                        g.fillRect(sx - 1, sy - 1, 2, 3)
+                    } else {
+                        g.fillStyle = p ? '#ffd0fa' : '#ff5ae6';
+                        g.fillRect(sx - 1, sy - 6, 3, 12);
+                        g.fillRect(sx - 4, sy - 2, 9, 4);
+                        g.fillStyle = '#fff';
+                        g.fillRect(sx, sy - 4, 1, 2)
+                    }
+                }
+                const ssx = sub.x - cx + W / 2
+                  , ssy = sub.y - cy + H / 2 + Math.sin(t * 2) * .6;
+                drawSub(ssx, ssy);
+                g.fillStyle = 'rgba(200,245,255,.6)';
+                for (const b of bub) {
+                    const [a,c] = S1(b.x, b.y);
+                    g.fillRect(Math.round(a), Math.round(c), b.l > .8 ? 2 : 1, b.l > .8 ? 2 : 1)
+                }
+                for (const p of snow) {
+                    const z = p.z
+                      , sx = ((p.x - cx * z) % W + W) % W
+                      , sy = ((p.y - cy * z + t * (4 + p.s * 8) * z) % H + H) % H;
+                    g.fillStyle = `rgba(170,230,230,${.12 + .2 * z / 1.5})`;
+                    const w = z > 1 ? 2 : 1;
+                    g.fillRect(sx | 0, sy | 0, w, w)
+                }
+                /* darkness */
+                const dep = clamp(sub.y / 1900, 0, 1)
+                  , inC = region(sub.x, sub.y) === 'Crystal Caverns' ? .1 : 0
+                  , da = clamp(.1 + .82 * Math.pow(dep, .8) + inC, 0, .95);
+                dc.globalCompositeOperation = 'source-over';
+                dc.clearRect(0, 0, W, H);
+                dc.fillStyle = `rgba(1,5,12,${da})`;
+                dc.fillRect(0, 0, W, H);
+                dc.globalCompositeOperation = 'destination-out';
+                const hole = (x, y, r, a) => {
+                    const q = dc.createRadialGradient(x, y, 0, x, y, r);
+                    q.addColorStop(0, `rgba(0,0,0,${a})`);
+                    q.addColorStop(1, 'rgba(0,0,0,0)');
+                    dc.fillStyle = q;
+                    dc.fillRect(x - r, y - r, r * 2, r * 2)
+                }
+                ;
+                const lightOn = sub.light && sub.bat > 0;
+                hole(ssx, ssy, lightOn ? 46 : 24, .85);
+                if (lightOn) {
+                    const ang = sub.f > 0 ? sub.tilt : Math.PI - sub.tilt;
+                    dc.save();
+                    dc.beginPath();
+                    dc.moveTo(ssx, ssy);
+                    dc.arc(ssx, ssy, 205, ang - .38, ang + .38);
+                    dc.closePath();
+                    dc.clip();
+                    const q = dc.createRadialGradient(ssx, ssy, 6, ssx, ssy, 205);
+                    q.addColorStop(0, 'rgba(0,0,0,.96)');
+                    q.addColorStop(1, 'rgba(0,0,0,0)');
+                    dc.fillStyle = q;
+                    dc.fillRect(0, 0, W, H);
+                    dc.restore();
+                    g.save();
+                    g.globalCompositeOperation = 'lighter';
+                    g.fillStyle = 'rgba(255,240,170,.07)';
+                    g.beginPath();
+                    g.moveTo(ssx, ssy);
+                    g.arc(ssx, ssy, 170, ang - .38, ang + .38);
+                    g.fill();
+                    g.restore()
+                }
+                for (const i of items) {
+                    if (i.taken || i.t === 'm')
+                        continue;
+                    const [sx,sy] = S1(i.x, i.y);
+                    if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30)
+                        continue;
+                    hole(sx, sy, i.t === 'r' ? 30 : 20, .7)
+                }
+                for (const p of plants)
+                    if (p.k) {
+                        const sx = p.x - cx + W / 2;
+                        if (sx > -30 && sx < W + 30)
+                            hole(sx, fy(p.x) - cy + H / 2 - 8, 16, .5)
+                    }
+                {
+                    const [bx,by] = S1(base.x, base.y - 20);
+                    hole(bx, by, 90, .9)
+                }
+                for (const m of marks) {
+                    const [sx,sy] = S1(m.x, m.y - 20);
+                    hole(sx, sy, 28, .5)
+                }
+                for (const v of vents)
+                    if (v.st > 0) {
+                        const [sx,sy] = S1(v.x, v.y - 6);
+                        hole(sx, sy, v.st === 2 ? 60 : 34, .8)
+                    }
+                g.drawImage(dk, 0, 0);
+                g.fillStyle = '#fff6c0';
+                g.fillRect(Math.round(ssx + sub.f * 13 - (sub.f < 0 ? 2 : 0)), Math.round(ssy - 1), 2, 3);
+                g.font = '8px "Courier New",monospace';
+                g.textAlign = 'center';
+                for (const p of pops) {
+                    const [a,c] = S1(p.x, p.y);
+                    g.globalAlpha = clamp(p.l, 0, 1);
+                    g.fillStyle = 'rgb(' + p.c + ')';
+                    g.fillText(p.s, Math.round(a), Math.round(c) - 8)
+                }
+                g.globalAlpha = 1;
+                /* sonar blips */
+                g.globalAlpha = 1;
+                if (sonar.r >= 0) {
+                    g.strokeStyle = `rgba(110,255,240,${.8 * (1 - sonar.r / stats().sr)})`;
+                    g.lineWidth = 1;
+                    g.beginPath();
+                    g.arc(sonar.x - cx + W / 2, sonar.y - cy + H / 2, sonar.r, 0, 6.283);
+                    g.stroke()
+                }
+                const blip = (x, y, c, a, r) => {
+                    const [sx,sy] = S1(x, y);
+                    if (sx < -10 || sx > W + 10 || sy < -10 || sy > H + 10)
+                        return;
+                    g.globalAlpha = a;
+                    g.strokeStyle = c;
+                    g.strokeRect(Math.round(sx - r), Math.round(sy - r), r * 2, r * 2);
+                    g.globalAlpha = 1
+                }
+                ;
+                const fa = o => clamp((o.rev - t) / 3, 0, 1);
+                for (const i of items)
+                    if (!i.taken && i.rev > t)
+                        blip(i.x, i.y, 'rgb(' + ICOL[i.t] + ')', fa(i), 5);
+                for (const m of marks)
+                    if (m.rev > t)
+                        blip(m.x, m.y - 16, '#ffb84a', fa(m), 9);
+                for (const v of vents)
+                    if (v.rev > t)
+                        blip(v.x, v.y - 4, '#ff5a3a', fa(v), 7);
+                for (const r of rocks)
+                    if (r.rev > t) {
+                        const [sx,sy] = S1(r.x, r.y);
+                        if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50)
+                            continue;
+                        g.globalAlpha = fa(r) * .55;
+                        g.strokeStyle = '#7fd0e0';
+                        g.beginPath();
+                        g.arc(sx, sy, r.r, 0, 6.283);
+                        g.stroke();
+                        g.globalAlpha = 1
+                    }
+                /* foreground silhouettes */
+                plants.forEach( (p, i) => {
+                    if (i % 7)
+                        return;
+                    const z = 1.5
+                      , sx = (p.x - cx) * z + W / 2
+                      , sy = (fy(p.x) - cy) * z + H / 2;
+                    if (sx < -30 || sx > W + 30)
+                        return;
+                    kelp(sx, sy + 4, p.h * 1.6, z, p.k ? '#080616' : '#04100d', p.s)
+                }
+                );
+                g.fillStyle = vig;
+                g.fillRect(0, 0, W, H);
+                const lw = clamp(sub.o2 / stats().o2, 0, 1);
+                if (lw < .2) {
+                    g.fillStyle = `rgba(180,0,0,${.18 * (1 - lw / .2) * (.6 + .4 * Math.sin(t * 6))})`;
+                    g.fillRect(0, 0, W, H)
+                }
+                g.restore();
+                M.fillStyle = '#000';
+                M.fillRect(0, 0, W, H);
+                for (let y = 0; y < H; y++) {
+                    const o = Math.round(Math.sin(y * .12 + t * 1.6) * .9);
+                    M.drawImage(sc, 0, y, W, 1, o, y, W, 1)
+                }
+            }
+
+            /* ================= loop + input ================= */
+            let last = performance.now();
+            function loop(now) {
+                const dt = Math.min(.05, (now - last) / 1000);
+                last = now;
+                t += dt;
+                if (state === 'play')
+                    update(dt);
+                const tx = state === 'title' ? base.x + 60 : sub.x + sub.vx * .25
+                  , ty = state === 'title' ? base.y - 70 : sub.y + sub.vy * .25;
+                cam.x += (tx - cam.x) * Math.min(1, dt * 4);
+                cam.y += (ty - cam.y) * Math.min(1, dt * 4);
+                render();
+                if (now - lastBar > 80) {
+                    hud();
+                    lastBar = now
+                }
+                requestAnimationFrame(loop)
+            }
+            addEventListener('keydown', e => {
+                const c = e.code;
+                if (/Arrow|Space/.test(c))
+                    e.preventDefault();
+                K[c] = true;
+                if (e.repeat)
+                    return;
+                audio();
+                if (c === 'KeyM') {
+                    mute = !mute;
+                    applyDroneVolume();
+                    return
+                }
+                if (state === 'title') {
+                    if (c === 'Enter' || c === 'Space') {
+                        state = 'play';
+                        hide();
+                        msg('Explore at your own pace. Press E near glowing resources or landmarks; return to base to bank cargo.', '#9fe8ff')
+                    }
+                } else if (state === 'play') {
+                    if (c === 'KeyF') {
+                        sub.light = !sub.light;
+                        tone(sub.light ? 900 : 500, .08, .06)
+                    } else if (c === 'KeyE')
+                        interact();
+                    else if (c === 'KeyQ')
+                        sonarPulse();
+                    else if (c === 'Escape') {
+                        state = 'pause';
+                        pauseScreen();
+                        save()
+                    }
+                } else if (state === 'pause') {
+                    if (c === 'Escape' || c === 'Enter') {
+                        state = 'play';
+                        hide()
+                    }
+                } else if (state === 'dock') {
+                    if (/^Digit[1-6]$/.test(c))
+                        buy(+c[5] - 1);
+                    else if (c === 'KeyE' || c === 'Enter' || c === 'Escape') {
+                        state = 'play';
+                        hide();
+                        sub.x = base.x;
+                        sub.y = base.y - 55
+                    }
+                } else if (state === 'dead') {
+                    if (c === 'Enter' || c === 'Space') {
+                        state = 'play';
+                        hide()
+                    }
+                }
+            }
+            );
+            addEventListener('keyup', e => {
+                K[e.code] = false
+            }
+            );
+            addEventListener('blur', () => {
+                for (const k in K)
+                    K[k] = false;
+                if (state === 'play') {
+                    state = 'pause';
+                    pauseScreen()
+                }
+            }
+            );
+            ov.addEventListener('click', e => {
+                if (state !== 'dock')
+                    return;
+                const b = e.target.closest('button');
+                if (!b || b.disabled)
+                    return;
+                if (b.dataset.buy !== undefined)
+                    buy(+b.dataset.buy);
+                else if (b.dataset.undock) {
+                    state = 'play';
+                    hide();
+                    sub.x = base.x;
+                    sub.y = base.y - 55
+                }
+            }
+            );
+            titleScreen();
+            requestAnimationFrame(loop);
+        </script>
+    </body>
+</html>
